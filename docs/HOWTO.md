@@ -138,6 +138,8 @@ The app always opens on this tab.
      not on the Mobile App tab and not in QA.
    - **Skip**: leaves the issue for now. It is not recorded as declined, so it can come back in a later run. It frees that channel's place, so the next row of that channel is shown.
    - **Stop run**: stops after leaving the current issue unsaved.
+   To look back at earlier issues of the run, use **Earlier** and **Later** in the card's header. You see each issue read-only: its values, the ✓ and ✗ marks, both screenshots, and how it ended (Saved, Skipped, Declined or Moved on).
+   **Save issue**, **Skip**, **Decline** and the change controls are off while you look back, and **Back to current** returns to the issue being filled. The run keeps going meanwhile and the card does not jump forward. The history clears when the run ends.
 6. When you are done, open the **QA** tab to check what was saved (see section 6).
 
 Which rows are processed: `status` and `branddotcom_status` both `ok`, and the channel rate lower than brand. Rows are skipped if that
@@ -256,6 +258,9 @@ Use the **QA Fixes** tab for issues you marked **Problem**. It changes the real 
 - **One issue per channel per subscription.** Parity Manager takes only one for a hotel on a channel. The same hotel on a different channel is fine.
 - **The dashboard is the record** of what is confirmed. If it cannot be read, the tool falls back to its own note of what this computer saved today
   and says so.
+- **Screenshot viewer:** click any screenshot to open it large. The viewer remembers the zoom separately for the brand.com screenshot and the channel screenshot, as a percentage of each image's own size, and carries it over to the next issue,
+  to closing and reopening the viewer, and to restarting the app. The percentage in the viewer's toolbar shows the current zoom, for example "70%", or "38% (fit)" while the whole screenshot is fitted to the window. Choosing **Fit** makes that kind of screenshot open fitted again.
+  The scroll position is not remembered.
 - **While a run is going,** the buttons that change how it works are greyed out until it finishes: **Ignore limits**, the chain button, the work/QA-only button, the buttons that choose a file or folder (including **Load latest results** and **Use the Upload file**),
   **Dry run** and **Limit rows**, **Start** and **Start with extra issues only**, **Check all links**, the QA tab's load and choose buttons and **Dashboard chain**, and **Apply the changes** on QA Fixes.
   **Stop**, **Save issue**, **Skip**, **Decline**, the **Tick / Untick** buttons, **Export extra issues**, the tabs and **Quit app** stay available. The status line reads "Running… (settings and file choices are locked until it finishes)".
