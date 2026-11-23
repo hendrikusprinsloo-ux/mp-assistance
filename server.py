@@ -57,6 +57,7 @@ def add_log(line):
 
 run_chain = ""     # the chain the current run is for
 run_state = None   # what the running issue is doing, as the upload tool last reported it (None when nothing is running)
+run_shots = {}     # issue number in this run -> its two screenshot files, so the page can look back at earlier issues
 STATE_PREFIX = "@@STATE "
 
 
@@ -66,6 +67,8 @@ def pump(proc):
         if line.startswith(STATE_PREFIX):      # a status report for the page, not something for the log
             try:
                 run_state = json.loads(line[len(STATE_PREFIX):])
+                if isinstance(run_state, dict) and isinstance(run_state.get("n"), int) and isinstance(run_state.get("shots"), dict):
+                    run_shots[run_state["n"]] = run_state["shots"]
             except ValueError:
                 pass
         else:
@@ -1234,6 +1237,7 @@ def launch_run(cmd, dry_run):
     if not dry_run:
         close_login_pages()
     run_state = None
+    run_shots.clear()
     run_chain = cmd[cmd.index("--client") + 1] if "--client" in cmd else ""
     with lock:
         log.clear()
@@ -1974,7 +1978,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({"running": alive(run_proc), "chrome": chrome_up(), "lines": lines, "total": total, "state": run_state})
         if url.path == "/api/run/image":           # the screenshot of the issue being checked, one of the two files the run uploads
             which = parse_qs(url.query).get("which", [""])[0]
-            shot = Path((run_state or {}).get("shots", {}).get(which, "")) if which in ("base", "channel") else None
+            n = parse_qs(url.query).get("n", [""])[0]
+            shots = run_shots.get(int(n)) if n.isdigit() and int(n) in run_shots else (run_state or {}).get("shots", {})   # an earlier issue of this run, or the current one
+            shot = Path(shots.get(which, "")) if which in ("base", "channel") else None
             if not shot or not shot.is_file() or shot.suffix.lower() not in (".png", ".jpg", ".jpeg"):
                 return self.reply({"error": "not found"}, 404)
             return self.reply(shot.read_bytes(), ctype="image/png" if shot.suffix.lower() == ".png" else "image/jpeg",
