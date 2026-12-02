@@ -617,6 +617,7 @@ def main():
         start_command_reader()
         channels = ChannelRoom({} if app else room)
         shown = 0
+        last = None          # how the issue before ended, sent with the next one: the page can miss a quick "saved"
         for row_no, row, plan, problems in todo:
             channel_now = row["OTA_name"].strip().lower()
             if channels.full(channel_now):
@@ -628,7 +629,7 @@ def main():
             print(f"\n[{n}/{len(todo)}] row {row_no}  {row['hotel_name']}  [{row['OTA_name']}]" + ("  (Mobile App)" if app else ""))
             issue_id = ""
             plan["base_platform"] = BASE_PLATFORM_BY_CHAIN.get(args.client.strip())     # None for a chain with no rule: left as pre-filled
-            info = {"n": n, "total": max(len(todo) - sum(channels.left_out.values()), n), "hotel": row["hotel_name"], "channel": row["OTA_name"], "brand_code": row["brand_code"],
+            info = {"n": n, "last": last, "total": max(len(todo) - sum(channels.left_out.values()), n), "hotel": row["hotel_name"], "channel": row["OTA_name"], "brand_code": row["brand_code"],
                     "subscription_id": subscription_id(row),
                     "platform": args.platform, "problems": problems,
                     "expected": {"base_rate": plan["base_shop_rate"], "channel_rate": plan["channel_shop_rate"],
@@ -679,6 +680,7 @@ def main():
                           "channel_cancellation": cancellation_text(plan["channel_cancellation"]),
                           "platform": args.platform})
             logf.flush()
+            last = {"n": n, "outcome": outcome}
             print(f"  {outcome}")
         if len(ctx.pages) > 1:
             page.close()  # do not leave a tab behind for every run

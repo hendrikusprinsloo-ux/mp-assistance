@@ -29,7 +29,10 @@ import mp_rates  # noqa: E402
 import mp_review  # noqa: E402
 import mp_update  # noqa: E402
 import mp_upload  # noqa: E402  (its playwright import is lazy, so this is cheap)
-HOST, PORT = "127.0.0.1", int(os.environ.get("MP_PORT", "8765"))   # MP_PORT can move the app to another port
+# The testing copy is told apart by a TESTING_COPY file in its folder (never in a release), not by different code: it runs on port 8766
+# so it can run beside the real app, and the page shows a TEST badge and the sample-file buttons. Promoting is then a plain copy.
+TESTING = (HERE / "TESTING_COPY").is_file()
+HOST, PORT = "127.0.0.1", int(os.environ.get("MP_PORT", "8766" if TESTING else "8765"))   # MP_PORT can move the app to another port
 RUNS_DIR = Path.home() / "Desktop" / "parity_scraper_screenshots"
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 CHROME_PROFILE = Path.home() / "chrome-mp-profile"
@@ -290,8 +293,12 @@ def save_settings(settings):
     SETTINGS.write_text(json.dumps(settings, indent=2))
 
 
+# custom limits set in the chain popup: kept only while the app runs (each start is on the standard limits above)
+SESSION_CAPS = {}
+
+
 def chain_caps(chain):
-    saved = load_settings().get("caps", {}).get(chain, {})
+    saved = SESSION_CAPS.get(chain, {})
     caps = {k: max(0, int(saved.get(k, DEFAULT_CAPS[chain][k]))) for k in ("web", "app")}
     mine = saved.get("channels", {})
     caps["channels"] = {c: max(0, int(mine.get(c, DEFAULT_CHANNEL_CAPS[chain][c]))) for c in WEB_CHANNELS}
@@ -407,7 +414,8 @@ def limits_for(chain, fresh=False):
     for ch, cap in caps["channels"].items():       # web issues per channel: the dashboard sees everyone's, less the Mobile App ones
         got = max(on_dash.get(ch, 0) - used["app_by_channel"].get(ch, 0), 0) if confirmed is not None else used["web_by_channel"].get(ch, 0)
         channels[ch] = {"name": WEB_CHANNELS[ch], "cap": cap, "used": got, "remaining": (cap - got) if cap else None}
-    return {"chain": chain, "channels": channels, "caps": caps, "used": {**used, "web": web_used}, "app_per_channel": caps["app"] // len(mp_upload.APP_CHANNELS),
+    return {"chain": chain, "custom": chain in SESSION_CAPS, "standard": {**DEFAULT_CAPS[chain], "channels": DEFAULT_CHANNEL_CAPS[chain]},
+            "channels": channels, "caps": caps, "used": {**used, "web": web_used}, "app_per_channel": caps["app"] // len(mp_upload.APP_CHANNELS),
             "app_allowed": chain == APP_CHAIN and caps["app"] > 0, "total_cap": total_cap, "used_total": used_total,
             "web_remaining": total_cap - used_total - app_open, "app_total_remaining": total_cap - used_total,
             "over": used_total > total_cap, "ignore_cap": IGNORE_CAP["on"], "source": "dashboard" if confirmed is not None else "this computer",
@@ -429,8 +437,10 @@ def save_limits(opts):
     chain = opts.get("chain")
     if chain not in CHAINS:
         return {"error": "Unknown chain"}, 400
-    settings = load_settings()
-    mine = settings.setdefault("caps", {}).setdefault(chain, {})
+    if opts.get("standard"):                    # back to the standard limits
+        SESSION_CAPS.pop(chain, None)
+        return limits_for(chain), 200
+    mine = json.loads(json.dumps(SESSION_CAPS.get(chain, {})))      # a copy: nothing is changed until every value is good
     for key in ("web", "app"):
         if key in opts:
             try:
@@ -452,7 +462,7 @@ def save_limits(opts):
             if not 0 <= value <= 999:
                 return {"error": "Limits must be between 0 and 999"}, 400
             theirs[ch] = value
-    save_settings(settings)
+    SESSION_CAPS[chain] = mine
     return limits_for(chain), 200
 
 
@@ -1228,6 +1238,16 @@ def review_mark(opts):
     return {"ok": True, "cache_path": str(qa_cache_path(done)), "completed_path": str(completed) if completed else ""}, 200
 
 
+def run_image_path(which, n, wanted=""):
+    """The screenshot file the run card asks for: issue n of the current run (or the issue being checked), base or channel. When the
+    link names the file (wanted), it is only given if that really is the issue's file, so an image from another run never shows."""
+    shots = run_shots.get(int(n)) if n.isdigit() and int(n) in run_shots else (run_state or {}).get("shots", {})
+    shot = Path(shots.get(which) or "") if which in ("base", "channel") else None
+    if not shot or not shot.name or (wanted and str(shot) != wanted):
+        return None
+    return shot if shot.is_file() and shot.suffix.lower() in (".png", ".jpg", ".jpeg") else None
+
+
 def launch_run(cmd, dry_run):
     """Start mp_upload.py as the current run, its output streaming into the log."""
     global run_proc, run_state, run_chain
@@ -1411,16 +1431,68 @@ def rates_check(csv_path):
             "no_longer": [pick(c) for c in res["changed"] if c[2] == "lower_than_brand" and c[3] != "lower_than_brand"]}
 
 
+# words in the scraper's settings (its input file name, its brand chain) and in hotel names that give away each chain
+CHAIN_WORDS = {"Choice": ("choice",), "Best Western": ("bestwestern", "best western", "best_western"), "Wyndham": ("wyndham",)}
+HOTEL_NAME_WORDS = {"Best Western": re.compile(r"best western|surestay|\bbw\b", re.I), "Wyndham": re.compile(r"wyndham", re.I)}
+
+
+def chain_in_text(text):
+    """The one chain a piece of text names, or None when it names none or more than one."""
+    found = {c for c, words in CHAIN_WORDS.items() if any(w in (text or "").lower() for w in words)}
+    return found.pop() if len(found) == 1 else None
+
+
+def detect_chain(csv_path, rows):
+    """Which chain a results file is for, and how that was found: {"name", "how"} or None.
+
+    In order: the scraper's run log next to the file (its input file name, for example "Wyndham Mobile Web Parity 23-11-2026.csv", then
+    its brand chain), the branddotcom_site column, then the rows themselves. Choice brand codes have letters (txm32), Wyndham and Best
+    Western codes are numbers only (85032) and those two are told apart by their hotel names ("by Wyndham", "Best Western")."""
+    for log_file in sorted(Path(csv_path).parent.glob("run_log_*.txt")):
+        try:
+            head = log_file.read_text(errors="ignore")[:20000]
+        except OSError:
+            continue
+        for pattern, how, is_path in ((r"input_csv=([^,\n]+)", "the scraper's input file name", True),
+                                      (r"active_brand_chain=([^,\s]+)", "the scraper's brand chain", False)):
+            m = re.search(pattern, head)
+            if not m:
+                continue
+            found = chain_in_text(Path(m.group(1).strip()).name if is_path else m.group(1))
+            if found:
+                return {"name": found, "how": how}
+    sites = [(r.get("branddotcom_site") or "").strip() for r in rows if (r.get("branddotcom_site") or "").strip()]
+    if sites:
+        found = chain_in_text(max(set(sites), key=sites.count))
+        if found:
+            return {"name": found, "how": "the brand.com site in the file"}
+    codes = [(r.get("brand_code") or "").strip() for r in rows if (r.get("brand_code") or "").strip()]
+    if not codes:
+        return None
+    lettered = sum(1 for c in codes if re.search(r"[A-Za-z]", c))
+    if lettered >= 0.9 * len(codes):
+        return {"name": "Choice", "how": "the brand codes"}
+    if lettered > 0.1 * len(codes):
+        return None                                     # a mix: no guess
+    names = [r.get("hotel_name") or "" for r in rows]
+    counts = {c: sum(1 for n in names if rx.search(n)) for c, rx in HOTEL_NAME_WORDS.items()}
+    best = max(counts, key=counts.get)
+    other = min(counts, key=counts.get)
+    if counts[best] >= 0.3 * len(names) and counts[other] <= 0.05 * len(names):
+        return {"name": best, "how": "the brand codes and hotel names"}
+    return None
+
+
 def results_file_check(csv_path):
     """Problems with a results file that stop issues being uploaded, found when the file is chosen: no brand.com data at all (the scraper
     was run with no brand chain), issues without a brand.com screenshot, screenshot files that are not there, no cancellation columns.
     Only rows that would be issues (scrape ok and lower than brand) are looked at. Returns {"issues": n, "problems": [...]}."""
     if csv_path is None:
-        return {"issues": 0, "problems": []}
+        return {"issues": 0, "chain": None, "problems": []}
     try:
         rows = mp_upload.load_rows(csv_path)
     except (OSError, csv.Error, UnicodeDecodeError) as e:
-        return {"issues": 0, "problems": [{"title": "This results file could not be read", "detail": str(e), "items": []}]}
+        return {"issues": 0, "chain": None, "problems": [{"title": "This results file could not be read", "detail": str(e), "items": []}]}
     issues = [r for _, r in rows if r.get("status") == "ok" and r.get("rate_comparison") == "lower_than_brand"]
     name = lambda r: f"{r.get('hotel_name', '').strip()} [{r.get('brand_code', '').strip()}] · {WEB_CHANNELS.get(r.get('OTA_name', '').strip().lower(), r.get('OTA_name', ''))}"
     gone = lambda p: not p or not Path(p).is_file() or Path(p).stat().st_size == 0
@@ -1455,7 +1527,7 @@ def results_file_check(csv_path):
         problems.append({"title": f"Channel screenshot files not found ({len(lost)})",
                          "detail": "The file names these images, but they are not next to the results file. These issues are skipped in the run.",
                          "items": [name(r) for r in lost]})
-    return {"issues": len(issues), "problems": problems}
+    return {"issues": len(issues), "chain": detect_chain(csv_path, [r for _, r in rows]), "problems": problems}
 
 
 def app_row(opts):
@@ -1484,7 +1556,10 @@ def app_shot(opts):
     if source.suffix.lower() not in (".jpg", ".jpeg", ".png"):
         return {"error": "iPhone photos in HEIC format need to be JPEG first. When AirDropping, choose Options > Most Compatible."}, 400
     # the file only needs the .png name: copy it under that name and leave the original alone
-    dest = app_dir(csv_path) / f"{row['brand_code'].lower()}_{row['OTA_name']}.png"
+    # a new name for every pick: the hotel, channel and date (a hotel can have rows for two dates), and the time, so a replaced
+    # screenshot is never shown from the old one's link
+    day = re.sub(r"[^0-9-]", "", str(row.get("from_date", "")))
+    dest = app_dir(csv_path) / f"{row['brand_code'].lower()}_{row['OTA_name']}_{day}_{int(time.time())}.png"
     app_dir(csv_path).mkdir(exist_ok=True)
     shutil.copyfile(source, dest)
     inputs = load_app_inputs(csv_path)
@@ -2017,18 +2092,16 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/":
             return self.reply((HERE / "ui.html").read_bytes(), ctype="text/html; charset=utf-8")
         if url.path == "/api/settings":
-            return self.reply({"theme": "dark", **load_settings(), "app_mode": "--with-chrome" in sys.argv, "chains": CHAINS, "chain": current_chain(), "app_chain": APP_CHAIN, "sf_accounts": SF_ACCOUNTS, "today": time.strftime("%Y-%m-%d"), "version": version(), "started": SERVER_STARTED})
+            return self.reply({"theme": "dark", **load_settings(), "app_mode": "--with-chrome" in sys.argv, "chains": CHAINS, "chain": current_chain(), "app_chain": APP_CHAIN, "sf_accounts": SF_ACCOUNTS, "testing": TESTING, **({"test_csv": str(HERE / "test" / "results_test_1row.csv"), "test_done": str(HERE / "test" / "done_qa_sample.csv"), "test_app": str(HERE / "test" / "results_test_app.csv")} if TESTING else {}), "today": time.strftime("%Y-%m-%d"), "version": version(), "started": SERVER_STARTED})
         if url.path == "/api/status":
             since = int(parse_qs(url.query).get("since", ["0"])[0])
             with lock:
                 lines, total = log[since:], len(log)
             return self.reply({"running": alive(run_proc), "chrome": chrome_up(), "lines": lines, "total": total, "state": run_state})
         if url.path == "/api/run/image":           # the screenshot of the issue being checked, one of the two files the run uploads
-            which = parse_qs(url.query).get("which", [""])[0]
-            n = parse_qs(url.query).get("n", [""])[0]
-            shots = run_shots.get(int(n)) if n.isdigit() and int(n) in run_shots else (run_state or {}).get("shots", {})   # an earlier issue of this run, or the current one
-            shot = Path(shots.get(which, "")) if which in ("base", "channel") else None
-            if not shot or not shot.is_file() or shot.suffix.lower() not in (".png", ".jpg", ".jpeg"):
+            q = parse_qs(url.query)
+            shot = run_image_path(q.get("which", [""])[0], q.get("n", [""])[0], q.get("f", [""])[0])
+            if shot is None:
                 return self.reply({"error": "not found"}, 404)
             return self.reply(shot.read_bytes(), ctype="image/png" if shot.suffix.lower() == ".png" else "image/jpeg",
                               headers={"Cache-Control": "no-store"})

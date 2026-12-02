@@ -7,8 +7,9 @@ Usage:
 The area is the available screen area as the tool's own window reports it (screen.availLeft/availTop/availWidth/availHeight).
 """
 import argparse
+from pathlib import Path
 
-UI_PREFIX = "http://127.0.0.1:8765"
+UI_PREFIX = "http://127.0.0.1:" + ("8766" if (Path(__file__).parent / "TESTING_COPY").is_file() else "8765")   # the testing copy runs on 8766
 PM_PREFIX = "https://paritymanager.mylighthouse.com"
 
 
