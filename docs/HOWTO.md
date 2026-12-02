@@ -108,7 +108,8 @@ After you have chosen the results file, a popup asks **which chain you are worki
   today's dashboard in Parity Manager. The count comes from the dashboard, so it includes everyone's issues.
 - Each chain has a **web limit for each of Priceline, Booking.com and Expedia** (Choice: 4 Priceline, 16 Booking.com and 16 Expedia web issues; Best Western and Wyndham have none). A channel that is full takes no more issues in a run: the rows past its limit are skipped without asking and listed in `left_out_<results name>.csv` (see section 4),
   and **Save issue** refuses one for it. The limit line under the header shows each channel's count, for example `Priceline 3/4`.
-- Saving is refused once a limit is used up: **Save issue** checks the dashboard first and enforces the limits. A Decline or a Skip frees a place, so the next row of that channel is shown.
+- Saving is refused once a limit is used up; **Save issue** checks the dashboard first and is what enforces the limits. A run loads **every remaining row** of the results file, so after declining one you can carry on down it.
+  Once a channel's limit is used up, its remaining rows are left out of that run (not declined) and listed in `left_out_<results name>.csv`.
 - **Ignore limits** (top corner, off at every start): switches the limit checks off for a demo or an exception. A red banner shows
   while it is on. One issue per channel per subscription still applies, and it creates **real** issues.
 - The **Mobile App** tab only appears for Choice.
