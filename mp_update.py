@@ -34,9 +34,12 @@ def newer(latest, current):
     return bool(a and b and a > b)
 
 
-def fetch(url, limit=MAX_ZIP):
+CHECK_TIMEOUT = 8      # seconds to wait for GitHub when only asking what the latest release is (a slow answer must not hold up the start)
+
+
+def fetch(url, limit=MAX_ZIP, timeout=20):
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"})
-    with urllib.request.urlopen(req, timeout=20) as resp:
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
         if not resp.geturl().startswith("https://"):
             raise ValueError("The update address is not secure (https)")
         data = resp.read(limit + 1)
@@ -61,7 +64,7 @@ def expected_sha256(release, asset):
 def check(current, repo=None, opener=None):
     """What the latest release is: {current, latest, available, notes, url, name, release} or {error}."""
     repo = REPO if repo is None else repo
-    opener = opener or fetch
+    opener = opener or (lambda url, limit: fetch(url, limit, timeout=CHECK_TIMEOUT))
     if not repo:
         return {"current": current, "available": False, "disabled": True}
     try:
@@ -134,12 +137,14 @@ def install(release_info, here, opener=None):
 def auto_update(here, current, quiet=False):
     """Run at launch, before the server starts: install a newer release if there is one, so the app opens on the new code.
     Anything that goes wrong (no internet, no release, a bad checksum) is reported in a line and the current version carries on."""
-    say = (lambda *a: None) if quiet else print
+    say = (lambda *a: None) if quiet else (lambda *a: print(*a, flush=True))     # flushed: shown in the Terminal window straight away
+    say(f"Checking for a newer version of MP Assistance (this is {current})...")
     info = check(current)
     if info.get("disabled") or info.get("error"):
         say(info.get("error", ""))
         return False
     if not info["available"]:
+        say("This is the latest version.")
         return False
     say(f"Updating MP Assistance {current} -> {info['latest']} ...")
     try:

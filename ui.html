@@ -142,12 +142,27 @@
 <div id="modeGate" class="gate" hidden>
   <div class="gate-card" style="min-width:420px">
     <h2>What are you doing today?</h2>
-    <p style="margin:0 0 10px">Raising issues needs a chain and its daily limits. Checking issues (QA) does not: it works out the chain from the QA file you give it.</p>
+    <p style="margin:0 0 10px"><strong>Upload issues</strong> shows the Upload and Mobile App tabs. <strong>QA + fixes</strong> shows the QA and QA Fixes tabs.</p>
     <div class="actions">
-      <button class="primary" id="modeWork">Work on issues</button>
-      <button id="modeQa">QA only</button>
+      <button class="primary" id="modeWork">Upload issues</button>
+      <button id="modeQa">QA + fixes</button>
     </div>
     <div class="hint" id="modeMsg">You can change this any time with the button in the top corner.</div>
+  </div>
+</div>
+<div id="startFileGate" class="gate" hidden>
+  <div class="gate-card" style="min-width:500px">
+    <h2>Choose today's results file</h2>
+    <p style="margin:0 0 10px">A results CSV, or the scraper's zip of the run (it is unpacked next to the zip). The chain and its daily limits are worked out from it.</p>
+    <div id="startFileName" class="hint" style="margin:0;word-break:break-all">No file chosen</div>
+    <div id="startFileChain" class="hint" style="margin:4px 0 0"></div>
+    <div class="actions">
+      <button id="startPick">Choose file…</button>
+      <button id="startLatest" disabled title="Load the newest results file from the default runs folder">Load latest results</button>
+      <span class="spacer"></span>
+      <button id="startSkip" class="link" title="Go on without a results file: the chain is then chosen by hand">Skip</button>
+      <button class="primary" id="startFileContinue" disabled>Continue</button>
+    </div>
   </div>
 </div>
 <div id="chainGate" class="gate" hidden>
@@ -155,8 +170,11 @@
     <h2>Which chain are you working on?</h2>
     <label for="chainSelect">Chain</label>
     <select id="chainSelect"></select>
+    <div class="hint" id="chainDetected" style="margin:6px 0 0" hidden></div>
+    <div id="limitsSummary" style="margin:14px 0 0"></div>
+    <div id="customLimits" hidden>
     <div class="row">
-      <label>Daily limit <input type="number" id="capWeb" min="0" max="999"></label>
+      <label>Web daily limit <input type="number" id="capWeb" min="0" max="999"></label>
       <label id="capAppLabel" hidden>Mobile App limit <input type="number" id="capApp" min="0" max="999"></label>
     </div>
     <div class="hint" style="margin-top:12px">Web issues per channel for this chain (0 = no limit)</div>
@@ -166,8 +184,10 @@
       <label>Expedia <input type="number" id="capCh_expedia" min="0" max="999"></label>
     </div>
     <div id="capChUsage" class="hint"></div>
+    <div class="hint">Custom limits last until the app is closed. The next start is on the standard limits again.</div>
+    </div>
     <div id="capUsage" class="hint"></div>
-    <div class="actions"><button class="primary" id="chainContinue">Continue</button></div>
+    <div class="actions"><span class="spacer"></span><button id="customBtn">Set custom limits</button><button class="primary" id="chainContinue">Continue</button></div>
   </div>
 </div>
 
@@ -186,6 +206,14 @@
     <button id="viewerClose" title="Close (Esc)">Close ✕</button>
   </div>
   <div id="viewerStage"><img id="viewerImg" alt=""></div>
+</div>
+
+<div id="msgGate" class="gate" hidden style="background:rgba(0,0,0,.55);z-index:70">
+  <div class="gate-card" style="min-width:380px;max-width:600px">
+    <h2 id="msgTitle">Something went wrong</h2>
+    <div id="msgText" style="white-space:pre-line;word-break:break-word;margin:0 0 6px"></div>
+    <div class="actions"><span class="spacer"></span><button id="msgCancel" hidden>Cancel</button><button class="primary" id="msgOk">OK</button></div>
+  </div>
 </div>
 
 <div id="fileGate" class="gate" hidden style="background:rgba(0,0,0,.55)">
@@ -213,7 +241,7 @@
 </div>
 
 <main>
-  <div class="actions" style="margin:0 0 18px"><h1>MP Assistance</h1><span class="hint" id="versionTag" style="margin:0 0 0 8px"></span><span class="spacer"></span><span class="btn-group"><button id="chainBtn" title="Change the chain or its limits">Chain</button><button id="dashBtn" disabled title="Choose a chain first">–</button></span><button id="ignoreBtn" title="Let runs and saves go past the daily limits (for a demo). Starts off every time the app starts.">Ignore limits: off</button><button id="modeBtn" title="Switch between working on issues and QA only"></button><button id="themeBtn" title="Switch between dark and light mode"></button><button id="quitAppBtn">Quit app</button></div>
+  <div class="actions" style="margin:0 0 18px"><h1>MP Assistance</h1><span class="hint" id="versionTag" style="margin:0 0 0 8px"></span><span class="badge" id="testBadge" hidden>TEST ENVIRONMENT</span><span class="spacer"></span><span class="btn-group"><button id="chainBtn" title="Change the chain or its limits">Chain</button><button id="dashBtn" disabled title="Choose a chain first">–</button></span><button id="ignoreBtn" title="Let runs and saves go past the daily limits (for a demo). Starts off every time the app starts.">Ignore limits: off</button><button id="modeBtn" title="Switch between Upload issues and QA + fixes"></button><button id="themeBtn" title="Switch between dark and light mode"></button><button id="quitAppBtn">Quit app</button></div>
 
   <div id="updNotes" class="gate" hidden>
     <div class="gate-card" style="min-width:420px;max-width:560px">
@@ -248,16 +276,20 @@
 
   <section>
     <h2>2. Results CSV</h2>
+    <div class="hint" style="margin:0 0 8px">The file chosen at the start. Mobile App uses the same file.</div>
     <div class="actions" style="margin:0">
-      <button id="pickBtn">Choose file…</button>
+      <button id="pickBtn" hidden>Choose file…</button>
+      <button id="changeFileBtn" title="Choose another results file: the chain and its limits are worked out again from it">Change file…</button>
+      <button id="testBtn" hidden title="One row from a previous run, for trying the tool out">Use 1-row test file</button>
       <span id="csvName" class="hint" style="margin:0;word-break:break-all">No file chosen</span>
     </div>
     <input type="hidden" id="csvSelect">
     <div class="actions" style="margin:8px 0 0">
-      <button id="folderBtn" title="The folder that holds your run folders (for example parity_scraper_screenshots). The newest results file in it is loaded each time the app starts">Set default runs folder…</button>
-      <button id="latestBtn" title="Load the newest results file from the default folder" disabled>Load latest results</button>
-      <span id="folderName" class="hint" style="margin:0;word-break:break-all">No default folder: choose a file above</span>
+      <button id="folderBtn" title="The folder that holds your run folders (for example parity_scraper_screenshots). Load latest results at the start takes the newest results file in it">Set default runs folder…</button>
+      <button id="latestBtn" hidden title="Load the newest results file from the default folder" disabled>Load latest results</button>
+      <span id="folderName" class="hint" style="margin:0;word-break:break-all">No default folder: set one for Load latest results at the start</span>
     </div>
+    <div id="chainNote" class="hint" style="margin:6px 0 0" hidden></div>
     <div id="fileNote" class="hint problem" style="margin:6px 0 0" hidden></div>
     <div id="ratesNote" class="hint" style="margin:6px 0 0" hidden></div>
     <div class="row">
@@ -306,9 +338,11 @@
   <div id="panelApp" hidden>
   <section>
     <h2>1. Results CSV</h2>
+    <div class="hint" style="margin:0 0 8px">The file chosen at the start, the same as the Upload tab. Change it there with Change file….</div>
     <div class="actions" style="margin:0">
-      <button id="appPickBtn">Choose file…</button>
-      <button id="appFollowBtn" title="Use the file chosen on the Upload tab">Use the Upload file</button>
+      <button id="appPickBtn" hidden>Choose file…</button>
+      <button id="appFollowBtn" hidden title="Use the file chosen on the Upload tab">Use the Upload file</button>
+      <button id="appSampleBtn" hidden title="Booking and Expedia sample rows, for trying Mobile App out">Use app sample file</button>
       <span id="appCsvName" class="hint" style="margin:0;word-break:break-all">No file chosen</span>
     </div>
     <div id="appFileNote" class="hint problem" style="margin:6px 0 0" hidden></div>
@@ -353,6 +387,7 @@
       <button id="qaFollowBtn" title="Use the file chosen on the Upload tab">Use Upload tab file</button>
       <label style="display:inline-flex;align-items:center;gap:8px;margin:0;font-weight:400" title="The chain to read from the dashboard. Changing it does not change the chain used on the Upload tab.">Dashboard chain <select id="qaChainSel" style="width:auto;padding:7px 10px;font-weight:400"></select></label>
       <button id="qaDashBtn" title="Pull today's confirmed issues for the chosen chain from the Mobile Parity dashboard">Load from dashboard</button>
+      <button id="qaSampleBtn" hidden title="A saved Choice issue that passed review, for trying QA out">Use sample done file</button>
       <button id="qaOnlyBtn" title="Recheck: list only the issues in a QA file, for example the Problems exported from QA Fixes">Only these issues…</button>
       <button id="qaSkipBtn" title="Leave out issues already marked OK in a QA cache file someone gave you">Skip issues in a QA cache…</button>
       <span id="qaCsv" class="hint" style="margin:0;word-break:break-all">No file chosen</span>
@@ -464,7 +499,8 @@
 <script>
 const $ = id => document.getElementById(id);
 let since = 0;
-let wasRunning = false, lastCountPoll = 0;
+let wasRunning = false, lastCountPoll = 0, testCsv = "", testDone = "";
+let testApp = "";
 let runsFolder = "", serverStart = 0;
 let chains = [], savedChain = "", appChain = "", sfAccounts = {}, chain = "", limits = null, popupLimits = null, settingsReady = null;
 let qaOnly = false, qaChain = "";          // QA-only mode: no chain is chosen; the QA tab detects it from the QA file given
@@ -487,12 +523,33 @@ async function api(path, body) {
   if (!res.ok) throw new Error(data.error || res.statusText);
   return data;
 }
-const fail = e => alert(e.message);
+/* Messages and questions are shown in the page: Chrome can silently stop showing a page's own alert and confirm pop-ups, and then a
+   failure looks like nothing happened. notify(text) shows a message; ask(text) shows a question and resolves to true for OK. */
+let msgQueue = Promise.resolve();
+function showMessage(text, { title = "Something went wrong", question = false, okText = "OK" } = {}) {
+  const shown = msgQueue.then(() => new Promise(resolve => {           // one at a time: a second message waits for the first
+    $("msgTitle").textContent = title; $("msgText").textContent = text;
+    $("msgOk").textContent = okText; $("msgCancel").hidden = !question;
+    $("msgGate").hidden = false; $("msgOk").focus();
+    const done = answer => {
+      $("msgGate").hidden = true; $("msgOk").onclick = $("msgCancel").onclick = null; document.removeEventListener("keydown", key, true);
+      resolve(answer);
+    };
+    const key = ev => { if (ev.key === "Escape") { ev.stopPropagation(); done(false); } else if (ev.key === "Enter") { ev.preventDefault(); done(true); } };
+    $("msgOk").onclick = () => done(true); $("msgCancel").onclick = () => done(false);
+    document.addEventListener("keydown", key, true);
+  }));
+  msgQueue = shown.catch(() => {});
+  return shown;
+}
+const notify = (text, title) => showMessage(text, { title: title || "Something went wrong" });
+const ask = (text, okText = "OK") => showMessage(text, { title: "Are you sure?", question: true, okText });
+const fail = e => { notify(e.message); };
 
 /* The file window is slow to appear. While one is open, every button that can open one is disabled (and clicks are ignored), so it
    cannot be opened twice. The server also refuses a second one. `body` is the part that asks the server to open it. */
 let dialogOpen = false;
-const DIALOG_BTNS = "#pickBtn, #folderBtn, #appPickBtn, #qaPickBtn, #qaSkipBtn, #qaOnlyBtn, #fixPickBtn, #fixResultsBtn, #fixShotBase, #fixShotChannel, #appTable button[data-dialog]";
+const DIALOG_BTNS = "#pickBtn, #startPick, #folderBtn, #appPickBtn, #qaPickBtn, #qaSkipBtn, #qaOnlyBtn, #fixPickBtn, #fixResultsBtn, #fixShotBase, #fixShotChannel, #appTable button[data-dialog]";
 async function withDialog(label, body) {
   if (dialogOpen) return;                                   // a click while one is already opening: ignored
   dialogOpen = true;
@@ -560,6 +617,44 @@ function showFileProblems(path) {
   }
   $("fileGate").hidden = false; $("fileGateOk").focus();
 }
+/* The chain is told from the Upload file (its run log, brand codes and hotel names). Before a chain is chosen, the chain popup starts on
+   it; once one is chosen, a file for another chain switches to that chain, saying so. */
+let fileChain = null, chainTouched = false;
+function showChainHint() {
+  const hint = $("chainDetected"), picked = $("chainSelect").value;
+  hint.hidden = !fileChain || !picked;
+  if (!fileChain) return;
+  const same = picked === fileChain.name;
+  hint.textContent = same ? `Matches the results file (found from ${fileChain.how}).`
+                          : `The results file looks like ${fileChain.name} (found from ${fileChain.how}), not ${picked}.`;
+  hint.className = "hint" + (same ? "" : " problem");
+}
+async function applyFileChain(path, mayswitch = true) {      // mayswitch false: the chain was just chosen by hand, so only say if it differs
+  if ($("csvSelect").value !== path) return;                 // moved on to another file meanwhile
+  const r = fileChecks[path], note = $("chainNote");
+  fileChain = r && r.chain ? r.chain : null;
+  renderStartFile();
+  note.hidden = false; note.className = "hint";
+  if (!fileChain) { note.textContent = "The chain could not be told from this file: check it on the chain button."; showChainHint(); return; }
+  if (!chain || qaOnly) {                                     // no chain chosen yet: the chain popup starts on the file's
+    note.hidden = true;
+    if (!$("chainGate").hidden && !chainTouched && $("chainSelect").value !== fileChain.name) { $("chainSelect").value = fileChain.name; await fillChainGate(); }
+    showChainHint(); return;
+  }
+  if (fileChain.name === chain) { note.textContent = `Chain: ${chain}, as the file shows (found from ${fileChain.how}).`; return; }
+  if (!mayswitch) {
+    note.className = "hint problem";
+    note.textContent = `This file looks like ${fileChain.name} (found from ${fileChain.how}), but the chain chosen is ${chain}.`; return;
+  }
+  const old = chain;
+  try { await api("/api/chain", { chain: fileChain.name }); } catch (e) { note.className = "hint problem"; note.textContent = e.message; return; }
+  chain = fileChain.name; qaPick = ""; fillQaChainSel();
+  await refreshLimits(); applyChain();
+  if (!$("panelApp").hidden) loadApp().catch(() => {});
+  note.className = "hint problem";
+  note.textContent = `Chain switched from ${old} to ${chain}: this file is for ${chain} (found from ${fileChain.how}). Check its limits on the chain button.`;
+}
+
 async function checkResultsFile(path, noteId) {
   const note = $(noteId); note.hidden = true; note.textContent = "";
   if (!path) return;
@@ -581,25 +676,26 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("fileGa
 function setCsv(path) {
   $("csvSelect").value = path;
   try { localStorage.setItem("mpCsv", path); } catch (e) { /* storage off: the file is just not remembered */ }
-  renderCsvName();
-  checkResultsFile(path, "fileNote");
+  renderCsvName(); fileChain = null; renderStartFile();
+  $("appCsvPath").value = ""; $("appCsvName").textContent = appLabel(path); $("appCsvName").title = path;   // Mobile App uses the same file
+  checkResultsFile(path, "fileNote").then(() => applyFileChain(path)).catch(() => {});
   checkRates(path);
   refreshGoQa().catch(() => {});
 }
 /* ---- default runs folder: on a fresh start of the app the newest results file in it is loaded; a page reload keeps the file in use ---- */
 function renderFolder(run) {
-  $("latestBtn").disabled = !runsFolder;
+  $("latestBtn").disabled = !runsFolder; $("startLatest").disabled = !runsFolder;
   $("folderName").textContent = runsFolder
     ? `Default folder: ${runsFolder.split("/").slice(-2).join(" / ")}${run ? ` · latest: ${run}` : ""}`
-    : "No default folder: choose a file above";
+    : "No default folder: set one for Load latest results at the start";
   $("folderName").title = runsFolder;
 }
 async function loadLatest(quiet) {
   let r; try { r = await api("/api/runs/latest"); } catch (e) { if (!quiet) fail(e); return false; }
   runsFolder = r.folder; renderFolder(r.run);
-  if (r.error) { $("folderName").textContent = r.error; $("folderName").classList.add("problem"); if (!quiet) alert(r.error); return false; }
+  if (r.error) { $("folderName").textContent = r.error; $("folderName").classList.add("problem"); if (!quiet) notify(r.error); return false; }
   $("folderName").classList.remove("problem");
-  if (!r.latest) { if (!quiet) alert("No results file was found in that folder."); return false; }
+  if (!r.latest) { if (!quiet) notify("No results file was found in that folder.", "No results file"); return false; }
   setCsv(r.latest); return true;
 }
 async function startupCsv() {
@@ -632,14 +728,19 @@ $("pickBtn").onclick = () => withDialog(null, async () => {
   $("csvName").textContent = "Waiting for the file window… (it can take a few seconds; check Finder if you do not see it)";
   try {
     const r = await api("/api/pick", {});
-    if (r.cancelled) renderCsvName(); else setCsv(r.path);     // cancelling must leave both tabs' files alone
-  } catch (e) { renderCsvName(); fail(e); }
+    if (r.cancelled) { renderCsvName(); renderStartFile(); } else setCsv(r.path);     // cancelling must leave both tabs' files alone
+  } catch (e) { renderCsvName(); renderStartFile(); fail(e); }
 });
 
 async function loadSettings() {
   const s = await api("/api/settings");
-  chains = s.chains; savedChain = s.chain; appChain = s.app_chain; sfAccounts = s.sf_accounts;
-  fillQaChainSel(); $("versionTag").textContent = s.version ? "v" + s.version : "";
+  chains = s.chains; savedChain = s.chain; appChain = s.app_chain; sfAccounts = s.sf_accounts; testApp = s.test_app || "";
+  if (s.testing) {                            // the testing copy (a TESTING_COPY file in its folder): its badge and sample-file buttons
+    document.title = "MP Assistance (TEST)";
+    for (const id of ["testBadge", "testBtn", "appSampleBtn", "qaSampleBtn"]) $(id).hidden = false;
+  }
+  runsFolder = s.runs_folder || ""; serverStart = s.started || 0;   // the default runs folder (lost by mistake in 1.10.1, so Load latest stayed off)
+  fillQaChainSel(); testCsv = s.test_csv || ""; testDone = s.test_done || ""; $("versionTag").textContent = s.version ? "v" + s.version : "";
   applyTheme(s.theme);
   // windows are only arranged when the user clicks Arrange windows
 }
@@ -840,25 +941,26 @@ $("qaCacheBtn").onclick = async () => {
 
 /* ---- chain and daily limits ---- */
 const WEB_CH = ["priceline", "bookingdotcom", "expedia"];
-const CHANNEL_NAMES = { bookingdotcom: "Booking.com", expedia: "Expedia" };
+const CHANNEL_NAMES = { bookingdotcom: "Booking.com", expedia: "Expedia" };          // the Mobile App channels
+const CHANNEL_LABELS = { ...CHANNEL_NAMES, priceline: "Priceline" };                   // every channel's name, for showing
 
 $("dashBtn").onclick = () => {
   if (!limits || !limits.dashboard_url) return;
   const win = window.open("about:blank", "mp_dashboard");   // the same window every time, so they do not pile up
-  if (!win) return alert("The dashboard window was blocked. Allow pop-ups for this page and try again.");
+  if (!win) return notify("The dashboard window was blocked. Allow pop-ups for this page and try again.");
   win.opener = null;                                          // the Parity Manager page gets no hold on this one
   win.location = limits.dashboard_url;
 };
 $("ignoreBtn").onclick = async () => {
   const turnOn = !(limits && limits.ignore_cap);
-  if (turnOn && !confirm("Ignore the daily limits? Runs and saves will no longer be stopped at the cap, and they create real issues in Parity Manager. This resets when the app restarts.")) return;
+  if (turnOn && !(await ask("Ignore the daily limits? Runs and saves will no longer be stopped at the cap, and they create real issues in Parity Manager. This resets when the app restarts.", "Ignore limits"))) return;
   try { await api("/api/ignore-cap", { on: turnOn }); await refreshLimits(); } catch (e) { fail(e); }
 };
 $("capErrorBtn").onclick = () => $("dashBtn").click();
 
 function applyChain() {
   $("dashBtn").disabled = !limits;
-  $("tabApp").hidden = chain !== appChain;          // Mobile App issues are only taken for one chain
+  $("tabApp").hidden = qaOnly || chain !== appChain;          // Mobile App issues are only taken for one chain
   if (chain !== appChain && !$("panelApp").hidden) showTab("upload");
 }
 
@@ -882,7 +984,7 @@ function renderConfirmed() {
   for (const i of issues) {
     const tr = body.insertRow();
     tr.insertCell().textContent = i.subscription_id;
-    tr.insertCell().textContent = CHANNEL_NAMES[i.channel] || i.channel;
+    tr.insertCell().textContent = CHANNEL_LABELS[i.channel] || i.channel;
     tr.insertCell().textContent = i.issue_id;
   }
 }
@@ -919,7 +1021,8 @@ async function openChainGate() {
   await settingsReady;
   $("chainGate").hidden = false;
   if (!$("chainSelect").options.length) $("chainSelect").innerHTML = chains.map(c => `<option>${c}</option>`).join("");
-  $("chainSelect").value = chain || savedChain;
+  chainTouched = false;
+  $("chainSelect").value = chain || (fileChain && fileChain.name) || savedChain;     // first time: start on the chain the results file is for
   await fillChainGate();
 }
 
@@ -927,13 +1030,53 @@ async function fillChainGate() {                      // the numbers follow the 
   const picked = $("chainSelect").value;
   popupLimits = await api("/api/limits?chain=" + enc(picked) + "&fresh=1");   // a fresh look at the dashboard
   $("capWeb").value = popupLimits.caps.web; $("capApp").value = popupLimits.caps.app;
+  showCustom(popupLimits.custom);
   $("capAppLabel").hidden = picked !== appChain;
   for (const ch of WEB_CH) $("capCh_" + ch).value = popupLimits.channels[ch].cap;
   updateCapUsage();
+  showChainHint();
 }
+
+function limitsText(caps, chainName) {             // "38 in all: Booking.com 17 (16 web + 1 Mobile App), Expedia 17 (…), Priceline 4"
+  const appEach = chainName === appChain ? Math.floor(caps.app / 2) : 0, total = caps.web + (chainName === appChain ? caps.app : 0);
+  const parts = ["bookingdotcom", "expedia", "priceline"].map(ch => {
+    const web = caps.channels[ch], name = { priceline: "Priceline", bookingdotcom: "Booking.com", expedia: "Expedia" }[ch];
+    const app = ch === "priceline" ? 0 : appEach;
+    if (!web) return `${name} no limit`;
+    return app ? `${name} ${web + app} (${web} web + ${app} Mobile App)` : `${name} ${web}`;
+  });
+  return `${total} in all: ${parts.join(", ")}`;
+}
+function showCustom(on) {
+  $("customLimits").hidden = !on;
+  $("customBtn").textContent = on ? "Use standard limits" : "Set custom limits";
+  const l = popupLimits, picked = $("chainSelect").value;
+  if (!l) return;
+  if (on) return updateCapUsage();                                     // the summary of what the boxes hold
+  $("limitsSummary").innerHTML = "";
+  const b = document.createElement("strong");
+  b.textContent = on ? "Custom daily limits (until the app is closed)" : "Standard daily limits";
+  $("limitsSummary").append(b, document.createTextNode(": " + limitsText(on ? l.caps : l.standard, picked) + "."));
+}
+$("customBtn").onclick = () => {
+  const on = $("customLimits").hidden;
+  if (!on && popupLimits) {                                     // back to standard: the boxes show the standard numbers again
+    const st = popupLimits.standard;
+    $("capWeb").value = st.web; $("capApp").value = st.app;
+    for (const ch of WEB_CH) $("capCh_" + ch).value = st.channels[ch];
+    updateCapUsage();
+  }
+  showCustom(on);
+};
 
 function updateCapUsage() {
   const l = popupLimits, picked = $("chainSelect").value, web = Number($("capWeb").value) || 0;
+  if (!$("customLimits").hidden && l) {                                // the custom summary follows the numbers as they are typed
+    const typed = { web, app: Number($("capApp").value) || 0, channels: Object.fromEntries(WEB_CH.map(ch => [ch, Number($("capCh_" + ch).value) || 0])) };
+    $("limitsSummary").innerHTML = "";
+    const b = document.createElement("strong"); b.textContent = "Custom daily limits (until the app is closed)";
+    $("limitsSummary").append(b, document.createTextNode(": " + limitsText(typed, picked) + "."));
+  }
   const app = picked === appChain ? (Number($("capApp").value) || 0) : l.caps.app, total = web + app;
   let text = `Confirmed today: ${l.used_total} (${sourceNote(l)}). Limit ${total}${app ? ` = ${web} web + ${app} Mobile App` : ""}, ` +
              `${Math.max(total - l.used_total, 0)} left.`;
@@ -945,7 +1088,7 @@ function updateCapUsage() {
     return `${c.name}: ${c.used} today${cap ? ` of ${cap}` : ", no limit"}`; });
   $("capChUsage").textContent = parts.join("  ·  ");
 }
-$("chainSelect").addEventListener("change", () => fillChainGate().catch(fail));
+$("chainSelect").addEventListener("change", () => { chainTouched = true; fillChainGate().catch(fail); });
 $("capWeb").addEventListener("input", () => popupLimits && updateCapUsage());
 $("capApp").addEventListener("input", () => popupLimits && updateCapUsage());
 for (const ch of ["priceline", "bookingdotcom", "expedia"]) $("capCh_" + ch).addEventListener("input", () => popupLimits && updateCapUsage());
@@ -954,11 +1097,14 @@ $("chainContinue").onclick = async () => {
   const picked = $("chainSelect").value, body = { chain: picked, web: $("capWeb").value };
   if (picked === appChain) body.app = $("capApp").value;
   body.channels = Object.fromEntries(WEB_CH.map(ch => [ch, $("capCh_" + ch).value || 0]));
+  if ($("customLimits").hidden) body.standard = true;                // the standard limits, unless custom ones are set
   try { await api("/api/limits", body); await api("/api/chain", { chain: picked }); } catch (e) { return fail(e); }
   const changed = picked !== chain;
   chain = picked; qaPick = ""; fillQaChainSel(); $("chainGate").hidden = true;
+  if ($("csvSelect").value) applyFileChain($("csvSelect").value, false).catch(() => {});    // says whether the file matches the chain chosen
   await refreshLimits(); applyChain();
   if (changed && !$("panelApp").hidden) loadApp().catch(() => {});
+  if (starting) chooseMode().catch(fail);                            // the start: what are you doing today comes last
 };
 
 /* ---- Mobile App tab ---- */
@@ -1148,26 +1294,27 @@ async function showQr(r) {
 $("qrOpen").onclick = () => {
   if (!qrUrl) return;
   const win = window.open("about:blank", "mp_ota_page");   // the same window every time
-  if (!win) return alert("The window was blocked. Allow pop-ups for this page and try again.");
+  if (!win) return notify("The window was blocked. Allow pop-ups for this page and try again.");
   win.opener = null; win.location = qrUrl;
 };
 $("qrCopy").onclick = async () => {
   try { await navigator.clipboard.writeText(qrUrl); $("qrCopy").textContent = "Copied ✓"; }
-  catch (e) { alert("Could not copy. Select the link above and copy it."); }
+  catch (e) { notify("Could not copy. Select the link above and copy it."); }
 };
 $("qrClose").onclick = () => { $("qrGate").hidden = true; qrToken++; };
 $("qrGate").addEventListener("click", e => { if (e.target === $("qrGate")) $("qrClose").click(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("qrGate").hidden) $("qrClose").click(); });
 
+$("appSampleBtn").onclick = () => setAppCsv(testApp).catch(fail);
 $("appPickBtn").onclick = () => withDialog("appCsvName", async () => {
   try { const r = await api("/api/pick", { kind: "results" }); if (!r.cancelled) await setAppCsv(r.path); } catch (e) { fail(e); }
 });
 $("appFollowBtn").onclick = () => {
-  if (!$("csvSelect").value) return alert("No file is chosen on the Upload tab");
+  if (!$("csvSelect").value) return notify("No file is chosen on the Upload tab", "No file chosen");
   setAppCsv($("csvSelect").value).catch(fail);
 };
 $("appRun").onclick = () => {
-  since = 0; $("appLog").textContent = ""; $("log").textContent = "";
+  since = 0; $("appLog").textContent = ""; $("log").textContent = ""; beginRun("a", false);
   api("/api/app/run", { csv: $("appCsvPath").value, chain }).then(() => scrollToRun("aRunSection")).catch(fail);
 };
 $("appStop").onclick = () => api("/api/stop", {}).catch(fail);
@@ -1201,7 +1348,7 @@ async function goToQa() {                           // carry the Upload file ove
 }
 $("goQaBtn").onclick = () => goToQa().catch(fail);
 $("qaFollowBtn").onclick = () => {
-  if (!$("csvSelect").value) return alert("No file is chosen on the Upload tab");
+  if (!$("csvSelect").value) return notify("No file is chosen on the Upload tab", "No file chosen");
   setQaCsv($("csvSelect").value).catch(fail);
 };
 let qaSkipFiles = [], qaOnlyFiles = [];
@@ -1217,7 +1364,7 @@ $("qaChainSel").onchange = () => { qaPick = $("qaChainSel").value; if (!qaOnly &
 async function loadDashboardQa(force) {
   // opens on today's confirmed issues for the chain; coming back to the tab keeps the marks made so far
   if (qaOnly && !qaPick && !qaChain && !qaSkipFiles.length && !qaOnlyFiles.length) {                 // nothing to detect from yet: say what to do, plainly
-    $("revEmpty").textContent = "QA only: pick a chain and choose Load from dashboard. Or choose a QA file (a qa-cache or COMPLETED file) with Skip issues in a QA cache… and the chain is read from it.";
+    $("revEmpty").textContent = "QA + fixes: pick a chain and choose Load from dashboard. Or choose a QA file (a qa-cache or COMPLETED file) with Skip issues in a QA cache… and the chain is read from it.";
     $("qaCsv").textContent = "No file chosen"; return;
   }
   if (!qaOnly && !qaChainNow()) return;
@@ -1268,7 +1415,7 @@ $("qaPickBtn").onclick = () => withDialog("qaCsv", async () => {
 /* ---- QA Fixes: the issues marked Problem, corrected on the issue itself ---- */
 let fixFiles = [], fixItems = [], fixCur = null, fixResults = [], fixOrig = {}, fixEdit = {}, fixShots = {}, fixLinks = {};
 const FIX_PLATFORMS = ["Desktop", "Mobile Web", "Mobile App"];
-const fixLabel = i => `${i.hotel_name || "Issue " + i.issue_id} · ${CHANNEL_NAMES[i.channel] || i.channel || ""}`;
+const fixLabel = i => `${i.hotel_name || "Issue " + i.issue_id} · ${CHANNEL_LABELS[i.channel] || i.channel || ""}`;
 
 function fixExportState() {
   const fixed = fixItems.filter(i => i.fixed).length;
@@ -1432,7 +1579,7 @@ $("fixApply").onclick = async () => {
   const changes = fixChanges(), n = Object.keys(changes).length;
   if (!n || !fixCur) return;
   const names = Object.keys(changes).map(f => f.replace(/_/g, " ")).join(", ");
-  if (!confirm(`Change ${names} on issue ${fixCur.issue_id} in Parity Manager?\n\nThis saves to the real issue.`)) return;
+  if (!(await ask(`Change ${names} on issue ${fixCur.issue_id} in Parity Manager?\n\nThis saves to the real issue.`, "Change the issue"))) return;
   $("fixApply").disabled = true; $("fixResultMsg").className = "hint"; $("fixResultMsg").textContent = "Applying in Parity Manager… this opens a tab in the tool's Chrome for a moment.";
   try {
     const r = await api("/api/fixes/apply", { issue_id: fixCur.issue_id, changes, note: $("fixNote").value });
@@ -1468,8 +1615,18 @@ let viewerShots = [], viewerAt = 0, viewerZoom = null;       // viewerZoom: null
 const viewerKind = caption => /brand|base/i.test(caption || "") ? "base" : "channel";
 let viewerSaved = {};
 try { viewerSaved = JSON.parse(localStorage.getItem("mp_viewer_zoom") || "{}") || {}; } catch (e) { viewerSaved = {}; }
+// how far down (and across) each kind of screenshot was last scrolled, as a share of its size, so it opens at the same place (say the price)
+let viewerScroll = {}, viewerRestoring = false;
+try { viewerScroll = JSON.parse(localStorage.getItem("mp_viewer_scroll") || "{}") || {}; } catch (e) { viewerScroll = {}; }
+function viewerRestoreScroll() {
+  const shot = viewerShots[viewerAt], st = $("viewerStage"), at = shot && viewerScroll[viewerKind(shot.caption)];
+  viewerRestoring = true;
+  st.scrollTop = at ? at.y * st.scrollHeight : 0; st.scrollLeft = at ? at.x * st.scrollWidth : 0;
+  requestAnimationFrame(() => { viewerRestoring = false; });
+}
 function viewerShow() {
   const shot = viewerShots[viewerAt], img = $("viewerImg");
+  viewerRestoring = true;                                              // the old image's scroll is not saved while the next one loads
   img.src = shot.src; img.alt = shot.caption;
   $("viewerTitle").textContent = shot.caption;
   $("viewerPos").textContent = viewerShots.length > 1 ? `${viewerAt + 1} of ${viewerShots.length}` : "";
@@ -1509,7 +1666,13 @@ document.addEventListener("click", e => {
   if (!shots.length) return;
   $("viewer").hidden = false; viewerShow();
 });
-$("viewerImg").onload = () => viewerSetZoom(viewerZoom, false);    // the size is only known once the image has loaded
+$("viewerImg").onload = () => { viewerSetZoom(viewerZoom, false); viewerRestoreScroll(); };    // the size is only known once the image has loaded
+$("viewerStage").addEventListener("scroll", () => {
+  const shot = viewerShots[viewerAt], st = $("viewerStage");
+  if (viewerRestoring || !shot || !$("viewerImg").naturalWidth || $("viewer").hidden) return;
+  viewerScroll[viewerKind(shot.caption)] = { y: st.scrollTop / Math.max(st.scrollHeight, 1), x: st.scrollLeft / Math.max(st.scrollWidth, 1) };
+  try { localStorage.setItem("mp_viewer_scroll", JSON.stringify(viewerScroll)); } catch (e) {}
+});
 $("viewerPrev").onclick = () => viewerStep(-1);
 $("viewerNext").onclick = () => viewerStep(1);
 $("viewerIn").onclick = () => viewerZoomBy(1.25);
@@ -1561,7 +1724,7 @@ async function markReview(status) {
     if (!found || bad.length) {
       const why = !found ? "The issue has not been read yet, so nothing was checked." :
         "These fields do not match: " + bad.map(c => `${c.field} (expected ${fmt(c.expected)}, issue has ${fmt(c.actual)})`).join("; ") + ".";
-      if (!confirm(`${why}\n\nMark it OK anyway?`)) return;
+      if (!(await ask(`${why}\n\nMark it OK anyway?`, "Mark it OK"))) return;
     }
   }
   const res = await api("/api/review/mark", { csv: qaCsvValue(), key: item.key, status, note: $("revNote").value,
@@ -1579,7 +1742,7 @@ $("revBad").onclick = () => markReview("problem").catch(fail);
 
 /* ---- the run card: the issue being checked, its details as the form holds them, its screenshots, and Save ---- */
 const RUN_CARD = p => `
-  <div id="${p}Idle" class="hint" style="margin:0"></div>
+  <div id="${p}Idle" class="hint" style="margin:0;white-space:pre-line"></div>
   <div id="${p}Card" hidden>
     <div class="actions" style="margin:0 0 10px"><button id="${p}HistPrev" title="Look at the previous issue of this run (read-only)">‹ Earlier</button><button id="${p}HistNext" title="Look at the next issue of this run">Later ›</button><strong id="${p}Title"></strong><span class="spacer"></span><button id="${p}HistLive" hidden title="Back to the issue being filled now">Back to current ›|</button><span id="${p}Phase" class="hint" style="margin:0"></span></div>
     <table id="${p}Details"></table>
@@ -1632,8 +1795,9 @@ function runRows(state) {                      // [label, what the form holds, w
           ["Channel currency", v.channel_currency, v.channel_currency == null || !e.channel_currency ? null : v.channel_currency.toUpperCase() === e.channel_currency],
           ["Base cancellation", tick(v.base_cancellation), flag(v.base_cancellation, e.base_cancellation)],
           ["Channel cancellation", tick(v.channel_cancellation), flag(v.channel_cancellation, e.channel_cancellation)],
+          ["Channel", v.channel, null],
           ["Base platform", v.base_platform, v.base_platform == null || !e.base_platform ? null : v.base_platform === e.base_platform],
-          ["Channel", v.channel, null], ["Channel platform", v.platform, v.platform === e.platform],
+          ["Channel platform", v.platform, v.platform === e.platform],
           ["Base screenshot", fileText(v.base_file), !!v.base_file], ["Channel screenshot", fileText(v.channel_file), !!v.channel_file]];
 }
 
@@ -1649,10 +1813,13 @@ function renderRun(state, running) {
     const wasHidden = $(p + "Card").hidden;
     $(p + "Card").hidden = !show; $(p + "Idle").hidden = !!show;
     if (show && wasHidden) scrollToRunAgain(p);
+    if (show) runShowed = true;
     $(p + "Idle").textContent = running ? (state && !mine ? (p === "a" ? "A Mobile Web run is in progress: see the Upload tab." : "A Mobile App run is in progress: see the Mobile App tab.") : "Starting…")
-                                        : "Each issue appears here to check once its form is filled.";
+                                        : runEnd[p].text || "Each issue appears here to check once its form is filled.";
+    $(p + "Idle").classList.toggle("problem", !running && runEnd[p].problem);
     if (!show) { runSeen[p] = runSeen[p + "i"] = ""; if (!running) { runHist[p].clear(); runView[p] = null; } continue; }
     runHist[p].set(state.n, JSON.parse(JSON.stringify(state)));                 // each issue as last seen, to look back at
+    if (state.last && runHist[p].has(state.last.n)) runHist[p].get(state.last.n).phase = state.last.outcome;   // how the one before really ended
     if (runView[p] !== null && (runView[p] === state.n || !runHist[p].has(runView[p]))) runView[p] = null;
     const looking = runView[p] !== null;
     const live = state;
@@ -1661,7 +1828,7 @@ function renderRun(state, running) {
     $(p + "HistPrev").disabled = !before.length; $(p + "HistNext").disabled = !after.length; $(p + "HistLive").hidden = !looking;
     $(p + "HistLive").textContent = `Back to current (issue ${live.n}) ›`;
     const app = state.platform === "app";
-    $(p + "Title").textContent = `Issue ${state.n} of ${state.total} · ${state.hotel} · ${CHANNEL_NAMES[state.channel] || state.channel}${app ? " · Mobile App" : ""}`;
+    $(p + "Title").textContent = `Issue ${state.n} of ${state.total} · ${state.hotel} · ${CHANNEL_LABELS[String(state.channel).toLowerCase()] || state.channel}${app ? " · Mobile App" : ""}`;
     $(p + "Phase").textContent = looking && state.phase === "passed" ? "Moved on" : PHASES[state.phase] || state.phase;
     const sig = JSON.stringify([state.n, state.phase, state.values, state.message, looking]);
     if (sig !== runSeen[p]) {                    // rebuild only when something changed, so the page does not flicker
@@ -1674,7 +1841,11 @@ function renderRun(state, running) {
         const body = table.createTBody();
         for (const [label, value, ok] of rows) {
           const tr = body.insertRow();
-          tr.insertCell().textContent = label; tr.insertCell().textContent = value == null ? "–" : value;
+          tr.insertCell().textContent = label;
+          const valueCell = tr.insertCell(); valueCell.textContent = value == null ? "–" : value;
+          if (label === "Base platform" && ok === false && state.expected.base_platform) {     // what it should be, set by chain
+            valueCell.textContent += ` · should be ${state.expected.base_platform}`; valueCell.className = "problem";
+          }
           const mark = tr.insertCell(); mark.textContent = ok === null ? "" : ok ? "✓" : "✗"; mark.className = ok === null ? "" : ok ? "good" : "problem";
           const field = label === "Base cancellation" ? "base_cancellation" : label === "Channel cancellation" ? "channel_cancellation" : "";
           if (field && (state.phase === "ready" || state.phase === "error")) {      // change it by hand if the results file had it wrong
@@ -1697,11 +1868,15 @@ function renderRun(state, running) {
       $(p + "Msg").textContent = state.message || (state.problems && state.problems.length ? state.problems.join("; ") : "");
       $(p + "Msg").className = "hint " + (state.phase === "error" ? "problem" : "");
     }
-    const imgKey = `${state.n}|${state.channel}`;
+    const shots = state.shots || {};
+    const imgKey = `${state.n}|${shots.base || ""}|${shots.channel || ""}`;
     if (imgKey !== runSeen[p + "i"]) {           // the two screenshots being uploaded for this issue
       runSeen[p + "i"] = imgKey;
       document.querySelectorAll(`#${p}Card .imgbox`).forEach(b => { b.scrollTop = 0; });   // each new issue starts at the top of its screenshots
-      $(p + "ImgBase").src = `/api/run/image?which=base&n=${state.n}`; $(p + "ImgChannel").src = `/api/run/image?which=channel&n=${state.n}`;
+      // the link names the file itself: with only the issue number, issue 1 of the next run (say a Booking.com one on the Mobile App tab)
+      // had the same link as issue 1 of the last run (say a Priceline one), and Chrome showed the image it already had for that link
+      const shotUrl = which => `/api/run/image?which=${which}&n=${state.n}&f=${enc(shots[which] || "")}`;
+      $(p + "ImgBase").src = shotUrl("base"); $(p + "ImgChannel").src = shotUrl("channel");
       $(p + "CapBase").textContent = "Brand.com screenshot (base)";
       $(p + "CapChannel").textContent = app ? "Phone screenshot (channel)" : "Channel screenshot";
     }
@@ -1768,10 +1943,28 @@ function glideTo(id, block = "start") {
   const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   el.scrollIntoView({ behavior: calm ? "auto" : "smooth", block });
 }
+/* A run that ends without showing an issue (nothing eligible, Chrome not reachable, an error) says why on the run card: such a run can
+   end within a second, before the page has even seen it running, so the end is told from the "--- finished" line in the log */
+const runEnd = { u: { text: "", problem: false }, a: { text: "", problem: false } };
+let runTab = "u", runDry = false, runShowed = false;
+function beginRun(tab, dry) { runTab = tab; runDry = dry; runShowed = false; runEnd.u = { text: "", problem: false }; runEnd.a = { text: "", problem: false }; }
+function finishRun() {
+  const lines = $("log").textContent.split("\n").map(l => l.trim()).filter(l => l && !l.startsWith("$ ") && !l.startsWith("--- finished"));
+  const failed = /--- finished \(exit code (?!0\))/.test($("log").textContent);
+  if (runDry) { runEnd[runTab] = { text: "Preview finished: what it would fill is listed in the Log below.", problem: false }; return; }
+  if (runShowed && !failed) { runEnd[runTab] = { text: "Run finished. Each issue appears here to check once its form is filled.", problem: false }; return; }
+  if (runShowed) { runEnd[runTab] = { text: "The run stopped with an error:\n" + lines.slice(-3).join("\n"), problem: true }; return; }
+  const nothing = lines.some(l => l.startsWith("Nothing to upload"));
+  const counts = lines.filter(l => /rows to process|not eligible:|already has an issue|skipped because/.test(l));
+  runEnd[runTab] = nothing
+    ? { text: "Nothing to upload: no issue in this file can be filled.\n" + counts.join("\n"), problem: true }
+    : { text: "The run ended without an issue to check:\n" + lines.slice(-4).join("\n"), problem: true };
+}
+
 function startRun(extras_only) {
   const csv = $("csvSelect").value;
-  if (!csv) return alert("No results CSV selected");
-  since = 0; $("log").textContent = "";
+  if (!csv) return notify("No results CSV selected", "No file chosen");
+  since = 0; $("log").textContent = ""; beginRun("u", $("dryRun").checked);
   api("/api/run", { csv, chain, dry_run: $("dryRun").checked, limit: $("limit").value, extras_only })
     .then(() => scrollToRun("uRunSection")).catch(fail);
 }
@@ -1779,7 +1972,7 @@ $("runBtn").onclick = () => startRun(false);
 $("extrasBtn").onclick = () => startRun(true);
 $("exportExtrasBtn").onclick = async () => {
   const csv = $("csvSelect").value;
-  if (!csv) return alert("No results CSV selected");
+  if (!csv) return notify("No results CSV selected", "No file chosen");
   $("exportExtrasBtn").disabled = true; $("exportExtrasMsg").hidden = false; $("exportExtrasMsg").className = "hint"; $("exportExtrasMsg").textContent = "Building the zip…";
   try {
     const res = await fetch("/api/extras/export?csv=" + enc(csv) + "&chain=" + enc(chain));
@@ -1795,8 +1988,8 @@ $("exportExtrasBtn").onclick = async () => {
   } catch (e) { $("exportExtrasMsg").hidden = false; $("exportExtrasMsg").className = "hint problem"; $("exportExtrasMsg").textContent = e.message; }     // shown on the page: an alert flashed away
   $("exportExtrasBtn").disabled = false;
 };
-$("quitAppBtn").onclick = () => {
-  if (!confirm("Stop the tool server?")) return;
+$("quitAppBtn").onclick = async () => {
+  if (!(await ask("Stop the tool server?", "Stop it"))) return;
   api("/api/quit", {}).then(() => {
     clearInterval(pollTimer);                   // the server is gone, stop asking it for status
     document.body.innerHTML = "<p style='padding:40px'>Stopped. You can close this window.</p>";
@@ -1807,8 +2000,8 @@ $("stopBtn").onclick = () => api("/api/stop", {}).catch(fail);
 
 /* While a run is going, whatever changes how it works or what it reads is locked. Stop, Save, Skip, Decline and the Tick buttons stay live.
    Only buttons that were enabled are locked, and only those are freed again, so a button that is off for another reason stays off. */
-const RUN_LOCKED = "#ignoreBtn, #chainBtn, #modeBtn, #folderBtn, #latestBtn, #pickBtn, #runBtn, #extrasBtn, #dryRun, #limit, "
-  + "#appPickBtn, #appFollowBtn, #appCheckLinks, #qaDashBtn, #qaOnlyBtn, #qaSkipBtn, #qaPickBtn, #qaFollowBtn, #qaChainSel, #fixApply";
+const RUN_LOCKED = "#ignoreBtn, #chainBtn, #modeBtn, #folderBtn, #latestBtn, #pickBtn, #changeFileBtn, #testBtn, #runBtn, #extrasBtn, #dryRun, #limit, "
+  + "#appPickBtn, #appFollowBtn, #appSampleBtn, #appCheckLinks, #qaDashBtn, #qaOnlyBtn, #qaSkipBtn, #qaPickBtn, #qaFollowBtn, #qaChainSel, #fixApply";
 function lockWhileRunning(running) {
   document.querySelectorAll(RUN_LOCKED).forEach(el => {
     if (running) { if (!el.disabled) { el.disabled = true; el.dataset.runLock = "1"; } }
@@ -1824,6 +2017,7 @@ async function poll() {
       el.textContent += s.lines.join("\n") + "\n";
       if (atEnd) el.scrollTop = el.scrollHeight;
       $("appLog").textContent += s.lines.join("\n") + "\n"; $("appLog").scrollTop = $("appLog").scrollHeight;   // the same run shows on both tabs
+      if (s.lines.some(l => l.startsWith("--- finished"))) finishRun();
     }
     $("chromeDot").classList.toggle("on", s.chrome);
     $("chromeText").textContent = s.chrome ? "running" : "not running";
@@ -1842,6 +2036,8 @@ async function poll() {
   } catch (e) { if ($("runState")) $("runState").textContent = "Server not reachable"; }
 }
 
+$("testBtn").onclick = () => setCsv(testCsv);
+$("qaSampleBtn").onclick = () => setQaCsv(testDone).catch(fail);
 
 showTab("upload");                       // the app always opens on the Upload tab
 
@@ -1871,19 +2067,45 @@ async function checkLogin() {
     $("gateMsg").textContent = "Couldn't check the sign-in: " + e.message;
   } finally { checkingLogin = false; }
 }
-function closeGate() { $("loginGate").hidden = true; clearInterval(gateTimer); chooseMode().catch(fail); }   // the choice of what you are doing comes next
+/* The start: sign in to Parity Manager, choose the results file, the chain (told from the file) and its limits, then Upload issues or QA + fixes */
+let starting = true;
+function closeGate() { $("loginGate").hidden = true; clearInterval(gateTimer); openStartFile().catch(fail); }
+function renderStartFile() {
+  const path = $("csvSelect").value;
+  $("startFileName").textContent = path ? path.split("/").slice(-2).join(" / ") : "No file chosen";
+  $("startFileName").title = path;
+  $("startFileChain").textContent = !path ? "" : fileChain ? `Chain: ${fileChain.name} (found from ${fileChain.how}).`
+    : (path in fileChecks ? "The chain could not be told from this file: you choose it next." : "Reading the file…");
+  $("startFileContinue").disabled = !path;
+  $("startLatest").disabled = !runsFolder;
+}
+async function openStartFile() {
+  await settingsReady;
+  $("startSkip").hidden = !starting;                  // changing the file later: no skipping, the chain is checked again
+  $("startFileGate").hidden = false;
+  renderStartFile();
+}
+$("changeFileBtn").onclick = () => openStartFile().catch(fail);
+$("startPick").onclick = () => {
+  if (dialogOpen) return;
+  $("startFileName").textContent = "Waiting for the file window… (it can take a few seconds; check Finder if you do not see it)"; $("startFileChain").textContent = "";
+  $("pickBtn").click();
+};
+$("startLatest").onclick = () => loadLatest(false).catch(fail);
+$("startFileContinue").onclick = () => { $("startFileGate").hidden = true; openChainGate().catch(fail); };
+$("startSkip").onclick = $("startFileContinue").onclick;
 async function chooseMode() {
   await settingsReady;
   $("modeGate").hidden = false;
 }
-function enterWork() { $("modeGate").hidden = true; setMode(false); openChainGate().catch(fail); }
-function enterQaOnly() { $("modeGate").hidden = true; setMode(true); }
+function enterWork() { $("modeGate").hidden = true; starting = false; setMode(false); if (!chain) openChainGate().catch(fail); }
+function enterQaOnly() { $("modeGate").hidden = true; starting = false; setMode(true); }
 function setMode(qa) {
-  qaOnly = qa; qaPick = ""; fillQaChainSel();
+  qaOnly = qa; qaPick = qa && chain ? chain : ""; fillQaChainSel();      // QA + fixes starts on the chain the results file is for
   $("tabUpload").hidden = qa; $("tabApp").hidden = qa || chain !== appChain;
-  $("chainBtn").hidden = qa; $("dashBtn").hidden = qa; $("ignoreBtn").hidden = qa; $("modeBtn").textContent = qa ? "QA only · change" : "Work on issues · change";
-  if (qa) { $("capError").hidden = true; showTab("qa"); }
-  else if ($("panelQa").hidden === false && !chain) { /* stays on the QA tab until a chain is chosen */ }
+  $("tabQa").hidden = !qa; $("tabFix").hidden = !qa;                      // each choice shows only its own tabs
+  $("chainBtn").hidden = qa; $("dashBtn").hidden = qa; $("ignoreBtn").hidden = qa; $("modeBtn").textContent = qa ? "QA + fixes · change" : "Upload issues · change";
+  if (qa) { $("capError").hidden = true; showTab("qa"); } else showTab("upload");
 }
 $("modeWork").onclick = enterWork; $("modeQa").onclick = enterQaOnly;
 $("modeBtn").onclick = () => { $("modeGate").hidden = false; };
