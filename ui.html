@@ -89,6 +89,7 @@
   #viewerBar button:hover:not(:disabled) { background: rgba(255, 255, 255, .15); }
   #viewerBar .spacer { flex: 1; }
   #viewerTitle { font-weight: 600; }
+  #viewerPct { min-width: 5.5em; text-align: right; font-variant-numeric: tabular-nums; }
   #viewerStage { flex: 1; overflow: auto; display: flex; min-height: 0; }
   #viewerStage img { margin: auto; max-width: 100%; max-height: 100%; object-fit: contain; cursor: zoom-in; }
   #viewerStage img.zoomed { max-width: none; max-height: none; cursor: zoom-out; }
@@ -176,6 +177,7 @@
     <button id="viewerNext" title="Next screenshot of this issue (right arrow)">›</button>
     <span id="viewerTitle"></span><span id="viewerPos" class="hint" style="margin:0;color:#ccc"></span>
     <span class="spacer"></span>
+    <span id="viewerPct" title="How large the screenshot is shown, as a share of its own size. Each kind of screenshot (brand.com, channel) keeps its own zoom."></span>
     <button id="viewerOut" title="Zoom out (-)">−</button>
     <button id="viewerIn" title="Zoom in (+)">+</button>
     <button id="viewerFit" title="Fit to the window (0)">Fit</button>
@@ -184,6 +186,15 @@
     <button id="viewerClose" title="Close (Esc)">Close ✕</button>
   </div>
   <div id="viewerStage"><img id="viewerImg" alt=""></div>
+</div>
+
+<div id="fileGate" class="gate" hidden style="background:rgba(0,0,0,.55)">
+  <div class="gate-card" style="min-width:420px;max-width:640px">
+    <h2>Problems with this results file</h2>
+    <div class="hint" id="fileGateName" style="word-break:break-all"></div>
+    <div id="fileGateList" style="max-height:55vh;overflow:auto"></div>
+    <div class="actions"><span class="spacer"></span><button class="primary" id="fileGateOk">OK</button></div>
+  </div>
 </div>
 
 <div id="qrGate" class="gate" hidden style="background:rgba(0,0,0,.55)">
@@ -247,6 +258,7 @@
       <button id="latestBtn" title="Load the newest results file from the default folder" disabled>Load latest results</button>
       <span id="folderName" class="hint" style="margin:0;word-break:break-all">No default folder: choose a file above</span>
     </div>
+    <div id="fileNote" class="hint problem" style="margin:6px 0 0" hidden></div>
     <div id="ratesNote" class="hint" style="margin:6px 0 0" hidden></div>
     <div class="row">
       <label><input type="checkbox" id="dryRun"> Dry run (preview only)</label>
@@ -299,6 +311,7 @@
       <button id="appFollowBtn" title="Use the file chosen on the Upload tab">Use the Upload file</button>
       <span id="appCsvName" class="hint" style="margin:0;word-break:break-all">No file chosen</span>
     </div>
+    <div id="appFileNote" class="hint problem" style="margin:6px 0 0" hidden></div>
     <input type="hidden" id="appCsvPath">
     <div class="hint">Mobile App issues can be raised for Booking.com and Expedia rows that are lower than brand and have no issue yet today for that hotel on that channel (one issue per channel per subscription). They use the same form with the channel platform set to Mobile App, the base screenshot from the results file, and your phone screenshot and rate for the channel.</div>
   </section>
@@ -528,10 +541,48 @@ async function checkRates(path) {
     + "A warning only: runs follow the file's own labels.";
 }
 
+/* ---- the results file is checked when it is chosen: problems that stop issues being uploaded show in a popup (not an alert, which Chrome
+   can silently stop showing) and stay as a line under the file name, which opens the popup again ---- */
+const fileChecks = {};                                     // path -> the check, so the same file is not asked about twice on this page
+function showFileProblems(path) {
+  const r = fileChecks[path]; if (!r || !r.problems.length) return;
+  $("fileGateName").textContent = path.split("/").slice(-2).join(" / ");
+  const list = $("fileGateList"); list.textContent = "";
+  for (const p of r.problems) {
+    const h = document.createElement("h3"); h.textContent = p.title; h.style.margin = "14px 0 4px"; h.className = "problem"; list.appendChild(h);
+    const d = document.createElement("div"); d.className = "hint"; d.style.margin = "0"; d.textContent = p.detail; list.appendChild(d);
+    if (p.items.length) {
+      const ul = document.createElement("ul"); ul.style.margin = "6px 0 0"; ul.style.paddingLeft = "20px";
+      for (const it of p.items.slice(0, 60)) { const li = document.createElement("li"); li.textContent = it; ul.appendChild(li); }
+      if (p.items.length > 60) { const li = document.createElement("li"); li.textContent = `and ${p.items.length - 60} more`; ul.appendChild(li); }
+      list.appendChild(ul);
+    }
+  }
+  $("fileGate").hidden = false; $("fileGateOk").focus();
+}
+async function checkResultsFile(path, noteId) {
+  const note = $(noteId); note.hidden = true; note.textContent = "";
+  if (!path) return;
+  const fresh = !(path in fileChecks);
+  if (fresh) { try { fileChecks[path] = await api("/api/results/check?csv=" + enc(path)); } catch (e) { return; } }
+  const r = fileChecks[path];
+  if (!r.problems.length) return;
+  note.hidden = false;
+  note.textContent = "This file has problems: " + r.problems.map(p => p.title).join("; ") + ". ";
+  const more = document.createElement("a"); more.href = "#"; more.textContent = "Details";
+  more.onclick = ev => { ev.preventDefault(); showFileProblems(path); };
+  note.appendChild(more);
+  if (fresh) showFileProblems(path);
+}
+$("fileGateOk").onclick = () => { $("fileGate").hidden = true; };
+$("fileGate").addEventListener("click", e => { if (e.target === $("fileGate")) $("fileGateOk").click(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("fileGate").hidden) $("fileGateOk").click(); });
+
 function setCsv(path) {
   $("csvSelect").value = path;
   try { localStorage.setItem("mpCsv", path); } catch (e) { /* storage off: the file is just not remembered */ }
   renderCsvName();
+  checkResultsFile(path, "fileNote");
   checkRates(path);
   refreshGoQa().catch(() => {});
 }
@@ -925,6 +976,7 @@ async function setAppCsv(path) {
 async function loadApp() {
   const csv = $("appCsvPath").value || $("csvSelect").value;   // the Upload file unless one is chosen here
   if (csv && !$("appCsvPath").value) { $("appCsvPath").value = csv; $("appCsvName").textContent = appLabel(csv); }
+  checkResultsFile(csv, "appFileNote");
   appData = await api(`/api/app/eligible?csv=${enc(csv)}&chain=${enc(chain)}`);
   for (const row of appData.rows) if (row.key in pendingCancel) row.cancellation = pendingCancel[row.key];
   renderApp();
@@ -1412,19 +1464,33 @@ $("revNext").onclick = () => { revIdx++; renderReview(true); glideTo("revCard");
 
 /* ---- screenshot viewer: click any screenshot to see it large, with the other screenshot of the same issue one arrow away ---- */
 let viewerShots = [], viewerAt = 0, viewerZoom = null;       // viewerZoom: null = fit the window, else a multiple of the image's own size
+// the zoom last chosen for each kind of screenshot (the brand.com one and the channel one), kept between issues and between visits
+const viewerKind = caption => /brand|base/i.test(caption || "") ? "base" : "channel";
+let viewerSaved = {};
+try { viewerSaved = JSON.parse(localStorage.getItem("mp_viewer_zoom") || "{}") || {}; } catch (e) { viewerSaved = {}; }
 function viewerShow() {
   const shot = viewerShots[viewerAt], img = $("viewerImg");
   img.src = shot.src; img.alt = shot.caption;
   $("viewerTitle").textContent = shot.caption;
   $("viewerPos").textContent = viewerShots.length > 1 ? `${viewerAt + 1} of ${viewerShots.length}` : "";
   $("viewerPrev").disabled = $("viewerNext").disabled = viewerShots.length < 2;
-  viewerSetZoom(null);
+  const saved = viewerSaved[viewerKind(shot.caption)];
+  viewerSetZoom(typeof saved === "number" ? saved : null, false);       // this kind of screenshot opens at the zoom it was last given
 }
-function viewerSetZoom(z) {
+function viewerSetZoom(z, remember = true) {
   viewerZoom = z;
+  if (remember && viewerShots[viewerAt]) {
+    viewerSaved[viewerKind(viewerShots[viewerAt].caption)] = z;
+    try { localStorage.setItem("mp_viewer_zoom", JSON.stringify(viewerSaved)); } catch (e) {}
+  }
   const img = $("viewerImg");
   img.classList.toggle("zoomed", z !== null);
   img.style.width = z !== null && img.naturalWidth ? `${Math.round(img.naturalWidth * z)}px` : "";
+  viewerShowPct();
+}
+function viewerShowPct() {                                         // "70%", or "38% (fit)" while the whole screenshot is fitted to the window
+  const img = $("viewerImg");
+  $("viewerPct").textContent = !img.naturalWidth && viewerZoom === null ? "" : `${Math.round((viewerZoom ?? viewerFitScale()) * 100)}%` + (viewerZoom === null ? " (fit)" : "");
 }
 function viewerStep(by) { viewerAt = (viewerAt + by + viewerShots.length) % viewerShots.length; viewerShow(); }
 function viewerFitScale() { const img = $("viewerImg"), st = $("viewerStage"); return img.naturalWidth ? Math.min(st.clientWidth / img.naturalWidth, st.clientHeight / img.naturalHeight, 1) : 1; }
@@ -1443,6 +1509,7 @@ document.addEventListener("click", e => {
   if (!shots.length) return;
   $("viewer").hidden = false; viewerShow();
 });
+$("viewerImg").onload = () => viewerSetZoom(viewerZoom, false);    // the size is only known once the image has loaded
 $("viewerPrev").onclick = () => viewerStep(-1);
 $("viewerNext").onclick = () => viewerStep(1);
 $("viewerIn").onclick = () => viewerZoomBy(1.25);
@@ -1514,7 +1581,7 @@ $("revBad").onclick = () => markReview("problem").catch(fail);
 const RUN_CARD = p => `
   <div id="${p}Idle" class="hint" style="margin:0"></div>
   <div id="${p}Card" hidden>
-    <div class="actions" style="margin:0 0 10px"><strong id="${p}Title"></strong><span class="spacer"></span><span id="${p}Phase" class="hint" style="margin:0"></span></div>
+    <div class="actions" style="margin:0 0 10px"><button id="${p}HistPrev" title="Look at the previous issue of this run (read-only)">‹ Earlier</button><button id="${p}HistNext" title="Look at the next issue of this run">Later ›</button><strong id="${p}Title"></strong><span class="spacer"></span><button id="${p}HistLive" hidden title="Back to the issue being filled now">Back to current ›|</button><span id="${p}Phase" class="hint" style="margin:0"></span></div>
     <table id="${p}Details"></table>
     <div class="shots">
       <figure><figcaption id="${p}CapBase"></figcaption><div class="imgbox"><img id="${p}ImgBase" alt="Base screenshot"></div></figure>
@@ -1532,6 +1599,11 @@ const RUN_CARD = p => `
 $("uRun").innerHTML = RUN_CARD("u");
 $("aRun").innerHTML = RUN_CARD("a");
 for (const p of ["u", "a"]) {
+  const viewing = () => runView[p] !== null ? runView[p] : Math.max(...runHist[p].keys());       // the issue on the card now
+  const go = n => { runView[p] = n; runSeen[p] = ""; renderRun(lastRunState, true); };
+  $(p + "HistPrev").onclick = () => { const before = [...runHist[p].keys()].filter(k => k < viewing()); if (before.length) go(Math.max(...before)); };
+  $(p + "HistNext").onclick = () => { const after = [...runHist[p].keys()].filter(k => k > viewing()); if (after.length) go(Math.min(...after)); };
+  $(p + "HistLive").onclick = () => go(null);
   $(p + "Save").onclick = async () => {          // the server looks at the dashboard first and refuses a save that would break a limit
     $(p + "Save").disabled = true; $(p + "Msg").className = "hint"; $(p + "Msg").textContent = "Checking the dashboard…";
     try { await api("/api/run/save", {}); $(p + "Msg").textContent = ""; }
@@ -1566,8 +1638,12 @@ function runRows(state) {                      // [label, what the form holds, w
 }
 
 const runSeen = { u: "", a: "", ui: "", ai: "" };
+let lastRunState = null;
+const runHist = { u: new Map(), a: new Map() }, runView = { u: null, a: null };     // issue number -> how it was last seen; which earlier issue is being looked at (null: the current one)
 function renderRun(state, running) {
+  const liveState = state;
   for (const p of ["u", "a"]) {
+    state = liveState;
     const mine = !state || (p === "a") === (state.platform === "app");     // a run belongs to the tab it was started from
     const show = running && state && mine;
     const wasHidden = $(p + "Card").hidden;
@@ -1575,11 +1651,19 @@ function renderRun(state, running) {
     if (show && wasHidden) scrollToRunAgain(p);
     $(p + "Idle").textContent = running ? (state && !mine ? (p === "a" ? "A Mobile Web run is in progress: see the Upload tab." : "A Mobile App run is in progress: see the Mobile App tab.") : "Starting…")
                                         : "Each issue appears here to check once its form is filled.";
-    if (!show) { runSeen[p] = runSeen[p + "i"] = ""; continue; }
+    if (!show) { runSeen[p] = runSeen[p + "i"] = ""; if (!running) { runHist[p].clear(); runView[p] = null; } continue; }
+    runHist[p].set(state.n, JSON.parse(JSON.stringify(state)));                 // each issue as last seen, to look back at
+    if (runView[p] !== null && (runView[p] === state.n || !runHist[p].has(runView[p]))) runView[p] = null;
+    const looking = runView[p] !== null;
+    const live = state;
+    if (looking) { const past = runHist[p].get(runView[p]); state = { ...past, phase: ["saved", "skipped", "declined"].includes(past.phase) ? past.phase : "passed", message: `An earlier issue of this run, shown as it was left (read-only). The current issue is ${live.n}.` }; }
+    const before = [...runHist[p].keys()].filter(k => k < state.n), after = [...runHist[p].keys()].filter(k => k > state.n);
+    $(p + "HistPrev").disabled = !before.length; $(p + "HistNext").disabled = !after.length; $(p + "HistLive").hidden = !looking;
+    $(p + "HistLive").textContent = `Back to current (issue ${live.n}) ›`;
     const app = state.platform === "app";
     $(p + "Title").textContent = `Issue ${state.n} of ${state.total} · ${state.hotel} · ${CHANNEL_NAMES[state.channel] || state.channel}${app ? " · Mobile App" : ""}`;
-    $(p + "Phase").textContent = PHASES[state.phase] || state.phase;
-    const sig = JSON.stringify([state.n, state.phase, state.values, state.message]);
+    $(p + "Phase").textContent = looking && state.phase === "passed" ? "Moved on" : PHASES[state.phase] || state.phase;
+    const sig = JSON.stringify([state.n, state.phase, state.values, state.message, looking]);
     if (sig !== runSeen[p]) {                    // rebuild only when something changed, so the page does not flicker
       runSeen[p] = sig;
       const table = $(p + "Details"); table.textContent = "";
@@ -1604,7 +1688,7 @@ function renderRun(state, running) {
           if (label === "Base platform" && value != null && (state.phase === "ready" || state.phase === "error")) {   // Parity Manager accepts any, so it can be changed here
             const pick = document.createElement("select");
             for (const o of ["Desktop", "Mobile Web", "Mobile App"]) { const opt = document.createElement("option"); opt.textContent = o; opt.selected = o === value; pick.appendChild(opt); }
-            pick.title = "Set the base platform on the form yourself if it is wrong"; Object.assign(pick.style, { width: "auto", padding: "2px 8px", marginLeft: "10px", fontSize: "13px", verticalAlign: "middle" });   // small and beside the tick, like the Tick button
+            pick.title = "Set the base platform on the form yourself if it is wrong"; Object.assign(pick.style, { width: "auto", padding: "1px 6px", marginLeft: "10px", fontSize: "12px", verticalAlign: "middle" }); mark.style.whiteSpace = "nowrap";   // small and beside the tick, like the Tick button
             pick.onchange = () => { pick.disabled = true; api("/api/send", { text: `p:base_platform:${pick.value}` }).catch(e => { fail(e); pick.disabled = false; }); };
             mark.appendChild(pick);
           }
@@ -1621,7 +1705,7 @@ function renderRun(state, running) {
       $(p + "CapBase").textContent = "Brand.com screenshot (base)";
       $(p + "CapChannel").textContent = app ? "Phone screenshot (channel)" : "Channel screenshot";
     }
-    const canAct = state.phase === "ready" || state.phase === "error";
+    const canAct = !looking && (state.phase === "ready" || state.phase === "error");
     $(p + "Save").disabled = !canAct; $(p + "Decline").disabled = !canAct; $(p + "Skip").disabled = !canAct; $(p + "Note").disabled = !canAct; $(p + "Stop").disabled = !running;
   }
 }
@@ -1746,7 +1830,7 @@ async function poll() {
     $("chromeSummary").textContent = s.chrome ? "· running" : "· not running";
     lockWhileRunning(s.running);
     for (const id of ["stopBtn", "appStop"]) $(id).disabled = !s.running;
-    renderRun(s.state, s.running);
+    lastRunState = s.state; renderRun(s.state, s.running);
     $("runState").textContent = $("appRunState").textContent = s.running ? "Running… (settings and file choices are locked until it finishes)" : "";
     if (s.running) $("appRun").disabled = true;
     if ((wasRunning && !s.running) || (s.running && Date.now() - lastCountPoll > 2000)) {   // keep the saved count live during and just after a run
