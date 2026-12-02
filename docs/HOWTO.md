@@ -57,7 +57,7 @@ It is also the fix if the folder was deleted or damaged.
 Have these ready each time you work:
 
 - **The app installed** (see [Installing MP Assistance](#installing-mp-assistance-first-time)) and **Google Chrome**. The app drives your own Chrome, so nothing else is downloaded.
-- **The scraper's results file** (`results_YYYY-MM-DD_HH-MM-SS.csv`) **together with its screenshots in the same folder**. A results file
+- **The scraper's results file** (`results_YYYY-MM-DD_HH-MM-SS.csv`) **together with its screenshots in the same folder**, or the scraper's zip of the run. A results file
   from a colleague works too, because the tool finds the screenshots by file name next to the CSV.
 - **Your sign-ins:** Parity Manager, and the Google account of your Lighthouse login for Chrome (section 2 explains where each goes).
 
@@ -79,7 +79,7 @@ Have these ready each time you work:
    If it shows another address, or says no account, go back to step 3. The app only tells you; it does not stop you continuing.
 5. After sign-in the app takes you through three short steps. Details are in section 3.
    - **Choose today's results file:** click **Choose file…** and pick the results CSV, or the scraper's zip of the run (it is unpacked next to the zip), or click **Load latest results** for the newest file in your default runs folder
-     (if a default runs folder is set, the newest file is already filled in). Under the file name the app shows the chain it found, for example "Chain: Choice (found from the scraper's input file name)". **Skip** goes on without a file; you then pick the chain yourself.
+     (if a default runs folder is set, the newest file is already filled in). Under the file name the app shows the chain it found, for example "Chain: Choice (found from the scraper's input file name)". Click **Continue**. **Skip** goes on without a file; you then pick the chain yourself (Skip is only offered at the start, not when you change the file later).
    - **Which chain are you working on?** (see section 3).
    - **What are you doing today?** **Upload issues** shows only the Upload and Mobile App tabs (Mobile App is for Choice only). **QA + fixes** shows only the QA and QA Fixes tabs, with the QA dashboard chain set to the chain found.
    The app asks all of this at every start. The button in the top corner, **Upload issues · change** or **QA + fixes · change**, switches between the two.
@@ -102,14 +102,13 @@ After you have chosen the results file, a popup asks **which chain you are worki
 - **How the chain is found.** The popup starts on the chain the app found from your results file, and says "Matches the results file", or warns "The results file looks like Wyndham…, not Choice" if you pick another one. The app works the chain out from the scraper's run log
   next to the file (its input file name, such as "Wyndham Mobile Web Parity 23-11-2026.csv", or its brand chain), from the brand.com site in the file, or from the brand codes and hotel names (Choice codes have letters, like `txm32`; Wyndham and Best Western codes are numbers,
   told apart by "by Wyndham" or "Best Western" in the hotel names). If the file is for another chain than the one chosen, the app switches and says so (when you change the file), or warns (when you picked the chain by hand). If it cannot tell, it says so.
-- **Standard limits.** The popup shows the standard daily limits in one line: Choice 38 in all (Booking.com 17 = 16 web + 1 Mobile App, Expedia 17 = 16 web + 1 Mobile App, Priceline 4), Wyndham 50, Best Western 10 (no per-channel limits). It also shows how many issues are confirmed today.
+- **Standard limits.** The popup shows the chosen chain's standard daily limits in one line. For Choice it reads "Standard daily limits: 38 in all: Booking.com 17 (16 web + 1 Mobile App), Expedia 17 (16 web + 1 Mobile App), Priceline 4". Wyndham is 50 and Best Western 10, with no per-channel limits. Under it the popup shows how many issues are confirmed today and how many are left.
   **Set custom limits** (next to **Continue**) opens the number boxes: **Web daily limit**, **Mobile App limit** and one per channel (0 = no limit for that channel). Custom limits last until the app is closed; every start is on the standard limits again. **Use standard limits** goes back.
 - The button in the top corner has two parts: the chain name (`Choice ▾`) reopens the popup, and the count (`34/38 ↗`) opens
   today's dashboard in Parity Manager. The count comes from the dashboard, so it includes everyone's issues.
 - Each chain has a **web limit for each of Priceline, Booking.com and Expedia** (Choice: 4 Priceline, 16 Booking.com and 16 Expedia web issues; Best Western and Wyndham have none). A channel that is full takes no more issues in a run: the rows past its limit are skipped without asking and listed in `left_out_<results name>.csv` (see section 4),
   and **Save issue** refuses one for it. The limit line under the header shows each channel's count, for example `Priceline 3/4`.
-- Saving is refused once a limit is used up. A run still loads **every remaining row** of the results file, so you can carry on down it after declining
-  an issue; **Save issue** is what enforces the limits.
+- Saving is refused once a limit is used up: **Save issue** checks the dashboard first and enforces the limits. A Decline or a Skip frees a place, so the next row of that channel is shown.
 - **Ignore limits** (top corner, off at every start): switches the limit checks off for a demo or an exception. A red banner shows
   while it is on. One issue per channel per subscription still applies, and it creates **real** issues.
 - The **Mobile App** tab only appears for Choice.
@@ -147,7 +146,7 @@ When you choose **Upload issues**, the app opens on this tab.
    A wrong base platform reads like "Mobile Web · should be Desktop" in red. The **Base platform** and **Channel platform** rows sit together under **Channel**. The screenshots on the card always belong to that issue.
    To look back at earlier issues of the run, use **Earlier** and **Later** in the card's header. You see each issue read-only: its values, the ✓ and ✗ marks, both screenshots, and how it ended (Saved, Skipped, Declined or Moved on).
    **Save issue**, **Skip**, **Decline** and the change controls are off while you look back, and **Back to current** returns to the issue being filled. The run keeps going meanwhile and the card does not jump forward. The history clears when the run ends.
-6. When you are done, open the **QA** tab to check what was saved (see section 6).
+6. When you are done, click **Upload issues · change** in the top corner and choose **QA + fixes** to check what was saved (see section 6). The QA tabs are not shown while you upload.
 
 Which rows are processed: `status` and `branddotcom_status` both `ok`, and the channel rate lower than brand. Rows are skipped if that
 hotel and channel already have an issue today (on the dashboard, saved here, or earlier in the file). The **Log** at the bottom
@@ -212,7 +211,7 @@ Choice only. Booking.com and Expedia only, limit one of each per day.
 6. Optional: **Check all links** follows every row's link and marks each QR button ✓ or ✗ (hover a ✗ for the reason) before you head to your phone.
 7. Click **Upload ready issues**. The forms are filled with Channel platform set to Mobile App, and the card, **Save issue**, **Decline**, **Skip**
    and Log work exactly as on the Upload tab, including the smooth scroll to the Run card and the **Tick / Untick** switch for cancellations.
-   The table keeps your cursor and anything you have typed while the page refreshes in the background. Choosing a results file glides
+   The table keeps your cursor and anything you have typed while the page refreshes in the background. When the file changes, the tab glides
    to the **2. Issues** list.
 
 [Back to contents](#mp-assistance-how-to)
@@ -221,8 +220,9 @@ Choice only. Booking.com and Expedia only, limit one of each per day.
 
 The QA tab checks that the values on the issues themselves match the Lighthouse screenshots. You confirm each one.
 
-1. Open the **QA** tab. It loads **today's confirmed issues for the chosen chain** from the dashboard by itself when you work on issues. (**Load from dashboard**
-   reloads the list.)
+1. Choose **QA + fixes** at the start (or with the button in the top corner). The **QA** tab opens and loads **today's confirmed issues for the chain** from the dashboard by itself. (**Load from dashboard**
+   reloads the list.) To check one run's issues instead, click **Choose done file…** and pick its `done_….csv` (one sent to you by someone else works too), or **Use Upload tab file** for the results file chosen at the start.
+   Each file loaded here starts a fresh QA: marks from an earlier QA of it are set aside, renamed with a timestamp.
    The **Dashboard chain** list next to that button picks which chain to read from the dashboard. It does not change the chain used on the Upload tab. In **QA + fixes** mode it starts on the chain found from your results file (if you skipped the file, pick a chain yourself); choosing a QA file reads the chain from it, and you can also pick a chain and load straight from the dashboard without a QA file. Picking a chain does not load by itself: click **Load from dashboard**.
 2. Optional: if a colleague has already QAed some of them, click **Skip issues in a QA cache…** and choose their `qa-cache_….csv`
    (you can add several) or their `COMPLETED_qa_….csv`. Issues they marked **Looks right** are left out; ones marked **Problem** stay in. A line shows how many were skipped.
@@ -235,7 +235,7 @@ The QA tab checks that the values on the issues themselves match the Lighthouse 
    - The Lighthouse **screenshots** (Brand.com and the channel) load beside it. Check the values against them. Click the brand code to copy it.
    - **Open issue + Geoinsight** opens the issue and its Geoinsight page in the tool's Chrome if you want to look closer.
 4. Mark each issue **Looks right** or **Problem**, with an optional note.
-5. **Your QA cache:** every mark is also saved in `qa-cache_dashboard_<chain>_<date>.csv` (in the `qa_from_dashboard` folder). It holds
+5. **Your QA cache:** every mark is also saved in `qa-cache_dashboard_<chain>_<date>.csv` (in the `qa_from_dashboard` folder), or in `qa-cache_<name>.csv` next to the done file when you loaded one. It holds
    your computer's username, the time, the issue and your result and note, and is updated with every mark. **Download my QA cache** gives
    you a copy to look at or to hand to the next person.
 6. When every issue is marked, the page glides down to the QA report and **Download QA report** unlocks. The results file is kept as `qa_<name>.csv` while issues remain (unmarked ones
