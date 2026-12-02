@@ -1411,6 +1411,53 @@ def rates_check(csv_path):
             "no_longer": [pick(c) for c in res["changed"] if c[2] == "lower_than_brand" and c[3] != "lower_than_brand"]}
 
 
+def results_file_check(csv_path):
+    """Problems with a results file that stop issues being uploaded, found when the file is chosen: no brand.com data at all (the scraper
+    was run with no brand chain), issues without a brand.com screenshot, screenshot files that are not there, no cancellation columns.
+    Only rows that would be issues (scrape ok and lower than brand) are looked at. Returns {"issues": n, "problems": [...]}."""
+    if csv_path is None:
+        return {"issues": 0, "problems": []}
+    try:
+        rows = mp_upload.load_rows(csv_path)
+    except (OSError, csv.Error, UnicodeDecodeError) as e:
+        return {"issues": 0, "problems": [{"title": "This results file could not be read", "detail": str(e), "items": []}]}
+    issues = [r for _, r in rows if r.get("status") == "ok" and r.get("rate_comparison") == "lower_than_brand"]
+    name = lambda r: f"{r.get('hotel_name', '').strip()} [{r.get('brand_code', '').strip()}] · {WEB_CHANNELS.get(r.get('OTA_name', '').strip().lower(), r.get('OTA_name', ''))}"
+    gone = lambda p: not p or not Path(p).is_file() or Path(p).stat().st_size == 0
+    problems = []
+    no_brand = [r for r in issues if r.get("branddotcom_status") != "ok"]
+    if issues and len(no_brand) == len(issues):
+        log_says = False
+        for log_file in Path(csv_path).parent.glob("run_log_*.txt"):
+            try:
+                log_says = log_says or "active_brand_chain=None" in log_file.read_text(errors="ignore")[:20000]
+            except OSError:
+                pass
+        problems.append({"title": "No brand.com screenshots",
+                         "detail": f"None of the {len(issues)} issues in this file has a brand.com screenshot or rate, so none of them can be uploaded. "
+                                   + ("The scraper's run log shows no brand chain was selected. " if log_says else "The scraper was probably run with no brand chain selected. ")
+                                   + "Run the scraper again with the chain chosen.", "items": []})
+    else:
+        if no_brand:
+            problems.append({"title": f"Some brand.com screenshots unavailable ({len(no_brand)} of {len(issues)} issues)",
+                             "detail": "brand.com could not be read for these, so they are skipped in the run.",
+                             "items": [name(r) + (f" ({r['branddotcom_status']})" if (r.get("branddotcom_status") or "").strip() else "") for r in no_brand]})
+        lost = [r for r in issues if r.get("branddotcom_status") == "ok" and gone(r.get("branddotcom_screenshot_path"))]
+        if lost:
+            problems.append({"title": f"Brand.com screenshot files not found ({len(lost)})",
+                             "detail": "The file names these images, but they are not next to the results file. These issues are skipped in the run.",
+                             "items": [name(r) for r in lost]})
+        if issues and ("branddotcom_cancellation_policy" not in issues[0] or "channel_cancellation_policy" not in issues[0]):
+            problems.append({"title": "No cancellation columns",
+                             "detail": "The cancellations are left as each issue link pre-fills them. Check them on every issue.", "items": []})
+    lost = [r for r in issues if gone(r.get("screenshot_path"))]
+    if lost:
+        problems.append({"title": f"Channel screenshot files not found ({len(lost)})",
+                         "detail": "The file names these images, but they are not next to the results file. These issues are skipped in the run.",
+                         "items": [name(r) for r in lost]})
+    return {"issues": len(issues), "problems": problems}
+
+
 def app_row(opts):
     """(csv path, eligible row) for a request about one Mobile App row, or an error reply."""
     csv_path = results_csv(str(opts.get("csv", "")))
@@ -1988,6 +2035,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/limits":
             chain = parse_qs(url.query).get("chain", [""])[0]
             return self.reply(limits_for(chain if chain in CHAINS else current_chain(), fresh="fresh" in parse_qs(url.query)))
+        if url.path == "/api/results/check":          # problems with the file, shown in a popup when it is chosen
+            return self.reply(results_file_check(results_csv(parse_qs(url.query).get("csv", [""])[0])))
         if url.path == "/api/rates/check":
             csv_path = results_csv(parse_qs(url.query).get("csv", [""])[0])
             return self.reply(rates_check(csv_path))

@@ -188,6 +188,15 @@
   <div id="viewerStage"><img id="viewerImg" alt=""></div>
 </div>
 
+<div id="fileGate" class="gate" hidden style="background:rgba(0,0,0,.55)">
+  <div class="gate-card" style="min-width:420px;max-width:640px">
+    <h2>Problems with this results file</h2>
+    <div class="hint" id="fileGateName" style="word-break:break-all"></div>
+    <div id="fileGateList" style="max-height:55vh;overflow:auto"></div>
+    <div class="actions"><span class="spacer"></span><button class="primary" id="fileGateOk">OK</button></div>
+  </div>
+</div>
+
 <div id="qrGate" class="gate" hidden style="background:rgba(0,0,0,.55)">
   <div class="gate-card" style="min-width:340px">
     <h2 id="qrTitle">Phone link</h2>
@@ -249,6 +258,7 @@
       <button id="latestBtn" title="Load the newest results file from the default folder" disabled>Load latest results</button>
       <span id="folderName" class="hint" style="margin:0;word-break:break-all">No default folder: choose a file above</span>
     </div>
+    <div id="fileNote" class="hint problem" style="margin:6px 0 0" hidden></div>
     <div id="ratesNote" class="hint" style="margin:6px 0 0" hidden></div>
     <div class="row">
       <label><input type="checkbox" id="dryRun"> Dry run (preview only)</label>
@@ -301,6 +311,7 @@
       <button id="appFollowBtn" title="Use the file chosen on the Upload tab">Use the Upload file</button>
       <span id="appCsvName" class="hint" style="margin:0;word-break:break-all">No file chosen</span>
     </div>
+    <div id="appFileNote" class="hint problem" style="margin:6px 0 0" hidden></div>
     <input type="hidden" id="appCsvPath">
     <div class="hint">Mobile App issues can be raised for Booking.com and Expedia rows that are lower than brand and have no issue yet today for that hotel on that channel (one issue per channel per subscription). They use the same form with the channel platform set to Mobile App, the base screenshot from the results file, and your phone screenshot and rate for the channel.</div>
   </section>
@@ -530,10 +541,48 @@ async function checkRates(path) {
     + "A warning only: runs follow the file's own labels.";
 }
 
+/* ---- the results file is checked when it is chosen: problems that stop issues being uploaded show in a popup (not an alert, which Chrome
+   can silently stop showing) and stay as a line under the file name, which opens the popup again ---- */
+const fileChecks = {};                                     // path -> the check, so the same file is not asked about twice on this page
+function showFileProblems(path) {
+  const r = fileChecks[path]; if (!r || !r.problems.length) return;
+  $("fileGateName").textContent = path.split("/").slice(-2).join(" / ");
+  const list = $("fileGateList"); list.textContent = "";
+  for (const p of r.problems) {
+    const h = document.createElement("h3"); h.textContent = p.title; h.style.margin = "14px 0 4px"; h.className = "problem"; list.appendChild(h);
+    const d = document.createElement("div"); d.className = "hint"; d.style.margin = "0"; d.textContent = p.detail; list.appendChild(d);
+    if (p.items.length) {
+      const ul = document.createElement("ul"); ul.style.margin = "6px 0 0"; ul.style.paddingLeft = "20px";
+      for (const it of p.items.slice(0, 60)) { const li = document.createElement("li"); li.textContent = it; ul.appendChild(li); }
+      if (p.items.length > 60) { const li = document.createElement("li"); li.textContent = `and ${p.items.length - 60} more`; ul.appendChild(li); }
+      list.appendChild(ul);
+    }
+  }
+  $("fileGate").hidden = false; $("fileGateOk").focus();
+}
+async function checkResultsFile(path, noteId) {
+  const note = $(noteId); note.hidden = true; note.textContent = "";
+  if (!path) return;
+  const fresh = !(path in fileChecks);
+  if (fresh) { try { fileChecks[path] = await api("/api/results/check?csv=" + enc(path)); } catch (e) { return; } }
+  const r = fileChecks[path];
+  if (!r.problems.length) return;
+  note.hidden = false;
+  note.textContent = "This file has problems: " + r.problems.map(p => p.title).join("; ") + ". ";
+  const more = document.createElement("a"); more.href = "#"; more.textContent = "Details";
+  more.onclick = ev => { ev.preventDefault(); showFileProblems(path); };
+  note.appendChild(more);
+  if (fresh) showFileProblems(path);
+}
+$("fileGateOk").onclick = () => { $("fileGate").hidden = true; };
+$("fileGate").addEventListener("click", e => { if (e.target === $("fileGate")) $("fileGateOk").click(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("fileGate").hidden) $("fileGateOk").click(); });
+
 function setCsv(path) {
   $("csvSelect").value = path;
   try { localStorage.setItem("mpCsv", path); } catch (e) { /* storage off: the file is just not remembered */ }
   renderCsvName();
+  checkResultsFile(path, "fileNote");
   checkRates(path);
   refreshGoQa().catch(() => {});
 }
@@ -927,6 +976,7 @@ async function setAppCsv(path) {
 async function loadApp() {
   const csv = $("appCsvPath").value || $("csvSelect").value;   // the Upload file unless one is chosen here
   if (csv && !$("appCsvPath").value) { $("appCsvPath").value = csv; $("appCsvName").textContent = appLabel(csv); }
+  checkResultsFile(csv, "appFileNote");
   appData = await api(`/api/app/eligible?csv=${enc(csv)}&chain=${enc(chain)}`);
   for (const row of appData.rows) if (row.key in pendingCancel) row.cancellation = pendingCancel[row.key];
   renderApp();
