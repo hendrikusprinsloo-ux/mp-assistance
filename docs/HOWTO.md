@@ -77,12 +77,15 @@ Have these ready each time you work:
    **Open the login window**; **Check again** looks again straight away). Under its message it shows
    **which Google account the tool's Chrome is signed into**, so you can confirm step 3 worked: it should read "Chrome is signed in as" your Lighthouse address.
    If it shows another address, or says no account, go back to step 3. The app only tells you; it does not stop you continuing.
-5. After sign-in the app asks **What are you doing today?** Choose **Work on issues** to raise issues (section 3 onwards) or **QA only** to just check issues (section 6).
-   **QA only** hides the Upload and Mobile App tabs and the chain popup, and works out the chain from the QA file you give it. The app asks this at every start, after sign-in. The button in the top corner,
-   **Work on issues · change** or **QA only · change**, switches between them.
+5. After sign-in the app takes you through three short steps. Details are in section 3.
+   - **Choose today's results file:** click **Choose file…** and pick the results CSV, or the scraper's zip of the run (it is unpacked next to the zip), or click **Load latest results** for the newest file in your default runs folder
+     (if a default runs folder is set, the newest file is already filled in). Under the file name the app shows the chain it found, for example "Chain: Choice (found from the scraper's input file name)". **Skip** goes on without a file; you then pick the chain yourself.
+   - **Which chain are you working on?** (see section 3).
+   - **What are you doing today?** **Upload issues** shows only the Upload and Mobile App tabs (Mobile App is for Choice only). **QA + fixes** shows only the QA and QA Fixes tabs, with the QA dashboard chain set to the chain found.
+   The app asks all of this at every start. The button in the top corner, **Upload issues · change** or **QA + fixes · change**, switches between the two.
 6. Closing the tool window stops the app. So does **Quit app** in the top corner, after it asks you to confirm.
 
-When the app starts it first closes any tool Chrome left open from an earlier run, so the windows open cleanly. When it stops it closes the tool's Chrome too, unless the other copy of the app (the testing copy) is using it.
+At start the Terminal window says "Checking for a newer version of MP Assistance (this is 1.12)..." and then "This is the latest version." or the update lines (see Installing and updating). When the app starts it first closes any tool Chrome left open from an earlier run, so the windows open cleanly. When it stops it closes the tool's Chrome too, unless the other copy of the app (the testing copy) is using it.
 
 The header shows the version number next to the app's name. **Light mode / Dark mode** switches the theme.
 
@@ -94,14 +97,16 @@ its state without opening it.
 
 ## 3. Choosing the chain and the daily limits
 
-After sign-in a popup asks **which chain you are working on**: Choice (the default), Best Western or Wyndham.
+After you have chosen the results file, a popup asks **which chain you are working on**: Choice, Best Western or Wyndham.
 
-- It shows the chain's daily limit and how many issues are confirmed today. You can change the numbers there.
-  Defaults: Choice 36 web + 2 Mobile App (1 Booking.com, 1 Expedia), Best Western 10, Wyndham 50.
+- **How the chain is found.** The popup starts on the chain the app found from your results file, and says "Matches the results file", or warns "The results file looks like Wyndham…, not Choice" if you pick another one. The app works the chain out from the scraper's run log
+  next to the file (its input file name, such as "Wyndham Mobile Web Parity 23-11-2026.csv", or its brand chain), from the brand.com site in the file, or from the brand codes and hotel names (Choice codes have letters, like `txm32`; Wyndham and Best Western codes are numbers,
+  told apart by "by Wyndham" or "Best Western" in the hotel names). If the file is for another chain than the one chosen, the app switches and says so (when you change the file), or warns (when you picked the chain by hand). If it cannot tell, it says so.
+- **Standard limits.** The popup shows the standard daily limits in one line: Choice 38 in all (Booking.com 17 = 16 web + 1 Mobile App, Expedia 17 = 16 web + 1 Mobile App, Priceline 4), Wyndham 50, Best Western 10 (no per-channel limits). It also shows how many issues are confirmed today.
+  **Set custom limits** (next to **Continue**) opens the number boxes: **Web daily limit**, **Mobile App limit** and one per channel (0 = no limit for that channel). Custom limits last until the app is closed; every start is on the standard limits again. **Use standard limits** goes back.
 - The button in the top corner has two parts: the chain name (`Choice ▾`) reopens the popup, and the count (`34/38 ↗`) opens
   today's dashboard in Parity Manager. The count comes from the dashboard, so it includes everyone's issues.
-- It also has a **web limit for each of Priceline, Booking.com and Expedia** for the chain (0 = no limit for that channel). Choice starts at 4 Priceline, 16 Booking.com and 16 Expedia;
-  Best Western and Wyndham start with none. A channel that is full takes no more issues in a run: the rows past its limit are skipped without asking and listed in `left_out_<results name>.csv` (see section 4),
+- Each chain has a **web limit for each of Priceline, Booking.com and Expedia** (Choice: 4 Priceline, 16 Booking.com and 16 Expedia web issues; Best Western and Wyndham have none). A channel that is full takes no more issues in a run: the rows past its limit are skipped without asking and listed in `left_out_<results name>.csv` (see section 4),
   and **Save issue** refuses one for it. The limit line under the header shows each channel's count, for example `Priceline 3/4`.
 - Saving is refused once a limit is used up. A run still loads **every remaining row** of the results file, so you can carry on down it after declining
   an issue; **Save issue** is what enforces the limits.
@@ -113,12 +118,12 @@ After sign-in a popup asks **which chain you are working on**: Choice (the defau
 
 ## 4. Upload tab: raising web issues
 
-The app always opens on this tab.
+When you choose **Upload issues**, the app opens on this tab.
 
 1. **1. Chrome:** the heading says "· running" when the tool's Chrome is open. If it says "not running", open the section and click
    **Open Chrome for the tool**.
-2. **2. Results CSV:** the newest results file is usually loaded for you (see *Default runs folder* below). Otherwise click **Choose file…** and pick
-   the results CSV. The app also remembers the file you last chose, so a page reload does not empty it.
+2. **2. Results CSV:** this shows the file you chose at the start, and the app uses that one file for the whole session (the Mobile App tab uses it too). To use another file, click **Change file…**: it goes back through the file and chain steps.
+   The app also remembers the file, so a page reload does not empty it.
 3. Optional: tick **Dry run (preview only)** to see what would be processed without touching Parity Manager, or set **Limit rows** (left empty, it loads all the remaining rows).
 4. Click **Start**. (To work only on the extra issues, see **Start with extra issues only** below.) The page scrolls down smoothly to the **3. Run** card, and scrolls there once more when the first issue appears. For each eligible row the tool fills the Parity Manager form in Chrome and
    shows a **card** there with:
@@ -138,6 +143,8 @@ The app always opens on this tab.
      not on the Mobile App tab and not in QA.
    - **Skip**: leaves the issue for now. It is not recorded as declined, so it can come back in a later run. It frees that channel's place, so the next row of that channel is shown.
    - **Stop run**: stops after leaving the current issue unsaved.
+   If a run ends straight away, the card says why, for example "Nothing to upload: no issue in this file can be filled" with the counts, or the last lines of an error. A preview (dry run) says "Preview finished…" and points to the Log.
+   A wrong base platform reads like "Mobile Web · should be Desktop" in red. The **Base platform** and **Channel platform** rows sit together under **Channel**. The screenshots on the card always belong to that issue.
    To look back at earlier issues of the run, use **Earlier** and **Later** in the card's header. You see each issue read-only: its values, the ✓ and ✗ marks, both screenshots, and how it ended (Saved, Skipped, Declined or Moved on).
    **Save issue**, **Skip**, **Decline** and the change controls are off while you look back, and **Back to current** returns to the issue being filled. The run keeps going meanwhile and the card does not jump forward. The history clears when the run ends.
 6. When you are done, open the **QA** tab to check what was saved (see section 6).
@@ -158,10 +165,10 @@ That file is `left_out_<results name>.csv`, saved next to the results file. It h
 **Export extra issues** (next to it) saves a zip called `extra_issues_<results name>.zip`. It holds a results CSV with only the rows past each channel's limit
 (rows already saved or declined in the done file are left out), marked with `extra_issue` = `yes` in a column of its own, and the screenshots those rows use, all in one flat folder.
 The zip downloads in your browser and a copy is also saved next to the results file; the message under the Start row says where, and errors show there in red. If no rows are past a limit, it says there is nothing to export.
-To check the extras somewhere else, for example on another computer or by someone else: unzip it, load the CSV on the Upload tab and click **Start with extra issues only**. It loads exactly the marked rows,
-and finds the screenshots by file name next to the CSV. (**Choose file…** also takes the zip itself, so you can skip unzipping.) Exporting from an extras file again exports its marked rows and keeps the file name.
+To check the extras somewhere else, for example on another computer or by someone else: choose the zip (or the unzipped CSV) at the start or with **Change file…**, then click **Start with extra issues only** on the Upload tab.
+It loads exactly the marked rows, and finds the screenshots by file name next to the CSV. Exporting from an extras file again exports its marked rows and keeps the file name.
 
-**Problems with the results file.** When you choose a results file (and when the Mobile App tab takes one), the app checks it. If anything would stop issues being uploaded, a popup **Problems with this results file** opens.
+**Problems with the results file.** When you choose a results file at the start (or with **Change file…**), the app checks it. The popup appears at the file step. If anything would stop issues being uploaded, a popup **Problems with this results file** opens.
 After you close it, a red line stays under the file name with a **Details** link that opens it again. The check looks only at rows that would be issues (scraped OK and lower than brand). It can list:
 - **No brand.com screenshots:** none of the issues has brand.com data. This usually means the scraper was run with no brand chain selected (the popup says so when the scraper's run log next to the file shows it). Run the scraper again with the chain chosen.
 - **Some brand.com screenshots unavailable (X of Y issues):** each hotel, code and channel is listed with the scraper's reason. These issues are skipped in the run.
@@ -171,9 +178,8 @@ After you close it, a red line stays under the file name with a **Details** link
 Each tab shows only its own kind of run: a web run shows on the Upload tab and a Mobile App run on the Mobile App tab.
 
 **Default runs folder:** under *2. Results CSV*, click **Set default runs folder…** and pick the folder that holds your run folders (for example
-`parity_scraper_screenshots`). Each time the app starts it loads the newest `results_….csv` in it, chosen by the time in the file name.
-**Load latest results** does the same whenever you want, and **Choose file…** still lets you pick any CSV.
-**Choose file…** (here, on the Mobile App tab and for the results file on QA Fixes) also accepts a **zip** that holds a results CSV and its screenshots, such as the zip made by **Export extra issues** or a zipped run folder.
+`parity_scraper_screenshots`). At the start, **Load latest results** takes the newest `results_….csv` in it, chosen by the time in the file name, and when a default runs folder is set that newest file is already filled in. **Choose file…** at the start still lets you pick any CSV.
+The file step also accepts a **zip** that holds a results CSV and its screenshots, such as the scraper's zip of the run, the zip made by **Export extra issues** or a zipped run folder (the same goes for adding a results file on QA Fixes).
 The app unpacks it into a folder next to the zip, named after the zip, and loads the CSV inside; choosing the same zip again reuses the unpacked files. A zip with no results CSV, or with more than one, gives an error message.
 So an extras zip can be used for web issues and for Mobile App issues without unzipping it by hand. The QA done-file pickers do not take zips. If macOS says the app cannot look inside
 the folder, open System Settings > Privacy & Security > Files and Folders (or Full Disk Access), switch it on for Terminal, and start the app again.
@@ -184,7 +190,7 @@ the folder, open System Settings > Privacy & Security > Files and Folders (or Fu
 
 Choice only. Booking.com and Expedia only, limit one of each per day.
 
-1. **1. Results CSV:** **Use the Upload file** (the one chosen on the Upload tab) or **Choose file…**.
+1. **1. Results CSV:** this always shows the file chosen at the start, the same as the Upload tab. Change it there with **Change file…**.
 2. **2. Issues** lists the rows that are lower than brand and have no issue yet today for that hotel on that channel.
    - The **Left out** line counts the rows that were not listed and why.
    - ⚠ next to a hotel means its base screenshot file was not found next to the results file.
@@ -215,10 +221,9 @@ Choice only. Booking.com and Expedia only, limit one of each per day.
 
 The QA tab checks that the values on the issues themselves match the Lighthouse screenshots. You confirm each one.
 
-1. Open the **QA** tab. In normal mode it loads **today's confirmed issues for the chosen chain** from the dashboard by itself. (**Load from dashboard**
+1. Open the **QA** tab. It loads **today's confirmed issues for the chosen chain** from the dashboard by itself when you work on issues. (**Load from dashboard**
    reloads the list.)
-   The **Dashboard chain** list next to that button picks which chain to read from the dashboard. It does not change the chain used on the Upload tab. It starts on the chain you chose at sign-in; in **QA only** mode
-   it starts on **From the QA file** (the chain is read from the QA file), and you can pick a chain and load straight from the dashboard without a QA file. Picking a chain does not load by itself: click **Load from dashboard**.
+   The **Dashboard chain** list next to that button picks which chain to read from the dashboard. It does not change the chain used on the Upload tab. In **QA + fixes** mode it starts on the chain found from your results file (if you skipped the file, pick a chain yourself); choosing a QA file reads the chain from it, and you can also pick a chain and load straight from the dashboard without a QA file. Picking a chain does not load by itself: click **Load from dashboard**.
 2. Optional: if a colleague has already QAed some of them, click **Skip issues in a QA cache…** and choose their `qa-cache_….csv`
    (you can add several) or their `COMPLETED_qa_….csv`. Issues they marked **Looks right** are left out; ones marked **Problem** stay in. A line shows how many were skipped.
    To look at only some issues, click **Only these issues…** and choose a QA file: the tab then lists just the issues in it. Use this to recheck the Problems you exported from the QA Fixes tab.
@@ -265,10 +270,11 @@ Use the **QA Fixes** tab for issues you marked **Problem**. It changes the real 
 - **One issue per channel per subscription.** Parity Manager takes only one for a hotel on a channel. The same hotel on a different channel is fine.
 - **The dashboard is the record** of what is confirmed. If it cannot be read, the tool falls back to its own note of what this computer saved today
   and says so.
+- **Messages and questions** appear in a box inside the page, with **OK** / **Cancel** and, where it helps, a clear action button such as **Ignore limits**. They no longer appear as browser pop-ups.
 - **Screenshot viewer:** click any screenshot to open it large. The viewer remembers the zoom separately for the brand.com screenshot and the channel screenshot, as a percentage of each image's own size, and carries it over to the next issue,
   to closing and reopening the viewer, and to restarting the app. The percentage in the viewer's toolbar shows the current zoom, for example "70%", or "38% (fit)" while the whole screenshot is fitted to the window. Choosing **Fit** makes that kind of screenshot open fitted again.
-  The scroll position is not remembered.
-- **While a run is going,** the buttons that change how it works are greyed out until it finishes: **Ignore limits**, the chain button, the work/QA-only button, the buttons that choose a file or folder (including **Load latest results** and **Use the Upload file**),
+  It also remembers how far down you scrolled, per kind of screenshot (brand.com, channel), along with the zoom.
+- **While a run is going,** the buttons that change how it works are greyed out until it finishes: **Ignore limits**, the chain button, the **Upload issues / QA + fixes** button, **Change file…** and the other buttons that choose a file or folder,
   **Dry run** and **Limit rows**, **Start** and **Start with extra issues only**, **Check all links**, the QA tab's load and choose buttons and **Dashboard chain**, and **Apply the changes** on QA Fixes.
   **Stop**, **Save issue**, **Skip**, **Decline**, the **Tick / Untick** buttons, **Export extra issues**, the tabs and **Quit app** stay available. The status line reads "Running… (settings and file choices are locked until it finishes)".
 - **File windows open one at a time.** When you click a button that opens a Finder window (such as **Choose file…**), the buttons that can open one are switched off until it is done, and a second click is ignored. If you do not see the window,
@@ -291,8 +297,7 @@ Use the **QA Fixes** tab for issues you marked **Problem**. It changes the real 
 3. When it says the version is installed, close the tool window and open the app again.
 4. When the app opens on the new version it shows **Updated to vX** with what changed. Click **Got it**.
 
-At start-up the update happens before the app opens, and Terminal prints "Updating MP Assistance … -> …"; the **Updated to vX** screen then appears as soon as the app opens. If there is no newer version, nothing
-is shown and the app works as usual.
+At start-up the update happens before the app opens, and Terminal prints "Checking for a newer version of MP Assistance (this is …)..." followed by "Updating MP Assistance … -> …"; the **Updated to vX** screen then appears as soon as the app opens. If there is no newer version, Terminal says "This is the latest version." and the app works as usual.
 
 **For whoever publishes versions:** the app's folder is `hendrikusprinsloo-ux/mp-assistance` on GitHub (public).
 1. Raise `VERSION`, then run `./package.sh`. It writes `MP-Assistance-v<version>.zip`, a copy named `MP-Assistance.zip`, and a `.sha256` file, next to the app's folder (not inside it).
