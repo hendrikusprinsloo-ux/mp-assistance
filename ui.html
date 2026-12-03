@@ -218,8 +218,9 @@
 
 <div id="fileGate" class="gate" hidden style="background:rgba(0,0,0,.55)">
   <div class="gate-card" style="min-width:420px;max-width:640px">
-    <h2>Problems with this results file</h2>
+    <h2 id="fileGateTitle">Problems with this results file</h2>
     <div class="hint" id="fileGateName" style="word-break:break-all"></div>
+    <div id="fileGateSummary" style="margin:8px 0 0;font-weight:600"></div>
     <div id="fileGateList" style="max-height:55vh;overflow:auto"></div>
     <div class="actions"><span class="spacer"></span><button class="primary" id="fileGateOk">OK</button></div>
   </div>
@@ -604,9 +605,14 @@ const fileChecks = {};                                     // path -> the check,
 function showFileProblems(path) {
   const r = fileChecks[path]; if (!r || !r.problems.length) return;
   $("fileGateName").textContent = path.split("/").slice(-2).join(" / ");
+  // say first whether the run can go ahead: a few issues left out (or a note) does not stop it
+  $("fileGateTitle").textContent = r.verdict === "none" ? "This file can't be uploaded" : "The run can go ahead";
+  $("fileGateTitle").className = r.verdict === "none" ? "problem" : "";
+  $("fileGateSummary").textContent = fileVerdictText(r);
+  $("fileGateSummary").className = r.verdict === "none" ? "problem" : "";
   const list = $("fileGateList"); list.textContent = "";
   for (const p of r.problems) {
-    const h = document.createElement("h3"); h.textContent = p.title; h.style.margin = "14px 0 4px"; h.className = "problem"; list.appendChild(h);
+    const h = document.createElement("h3"); h.textContent = p.title; h.style.margin = "14px 0 4px"; h.className = p.kind === "note" ? "" : "problem"; list.appendChild(h);
     const d = document.createElement("div"); d.className = "hint"; d.style.margin = "0"; d.textContent = p.detail; list.appendChild(d);
     if (p.items.length) {
       const ul = document.createElement("ul"); ul.style.margin = "6px 0 0"; ul.style.paddingLeft = "20px";
@@ -655,6 +661,12 @@ async function applyFileChain(path, mayswitch = true) {      // mayswitch false:
   note.textContent = `Chain switched from ${old} to ${chain}: this file is for ${chain} (found from ${fileChain.how}). Check its limits on the chain button.`;
 }
 
+function fileVerdictText(r) {           // "45 of 46 issues can be uploaded; 1 is left out (listed below)."
+  const left = r.issues - r.uploadable;
+  if (r.verdict === "none") return r.issues ? `None of the ${r.issues} issues can be uploaded.` : "No issue in this file can be uploaded.";
+  if (r.verdict === "some") return `${r.uploadable} of ${r.issues} issues can be uploaded; ${left} ${left === 1 ? "is" : "are"} left out (listed below).`;
+  return `All ${r.issues} issue${r.issues === 1 ? "" : "s"} can be uploaded. The notes below do not affect the run.`;
+}
 async function checkResultsFile(path, noteId) {
   const note = $(noteId); note.hidden = true; note.textContent = "";
   if (!path) return;
@@ -663,7 +675,8 @@ async function checkResultsFile(path, noteId) {
   const r = fileChecks[path];
   if (!r.problems.length) return;
   note.hidden = false;
-  note.textContent = "This file has problems: " + r.problems.map(p => p.title).join("; ") + ". ";
+  note.className = "hint" + (r.verdict === "all" ? "" : " problem");
+  note.textContent = fileVerdictText(r).replace(" (listed below)", "").replace(" The notes below do not affect the run.", "") + " ";
   const more = document.createElement("a"); more.href = "#"; more.textContent = "Details";
   more.onclick = ev => { ev.preventDefault(); showFileProblems(path); };
   note.appendChild(more);
