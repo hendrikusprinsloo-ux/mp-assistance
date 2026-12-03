@@ -1638,7 +1638,7 @@ function viewerShow() {
   const shot = viewerShots[viewerAt], img = $("viewerImg");
   viewerRestoring = true;                                              // the old image's scroll is not saved while the next one loads
   img.src = shot.src; img.alt = shot.caption;
-  $("viewerTitle").textContent = shot.caption;
+  $("viewerTitle").textContent = shot.capEl && shot.capEl.isConnected ? shot.capEl.textContent : shot.caption;
   $("viewerPos").textContent = viewerShots.length > 1 ? `${viewerAt + 1} of ${viewerShots.length}` : "";
   $("viewerPrev").disabled = $("viewerNext").disabled = viewerShots.length < 2;
   const saved = viewerSaved[viewerKind(shot.caption)];
@@ -1662,8 +1662,14 @@ function viewerShowPct() {                                         // "70%", or 
 function viewerStep(by) { viewerAt = (viewerAt + by + viewerShots.length) % viewerShots.length; viewerShow(); }
 function viewerFitScale() { const img = $("viewerImg"), st = $("viewerStage"); return img.naturalWidth ? Math.min(st.clientWidth / img.naturalWidth, st.clientHeight / img.naturalHeight, 1) : 1; }
 function viewerZoomBy(f) { viewerSetZoom(Math.min(Math.max((viewerZoom ?? viewerFitScale()) * f, 0.1), 6)); }
+function viewerTitleLive() {               // the open viewer's title follows its screenshot's caption (the rate and platform on it can change)
+  const shot = viewerShots[viewerAt];
+  if ($("viewer").hidden || !shot || !shot.capEl || !shot.capEl.isConnected) return;
+  if ($("viewerTitle").textContent !== shot.capEl.textContent) $("viewerTitle").textContent = shot.capEl.textContent;
+}
 function openViewer(box) {                                     // box: the .shots area the clicked screenshot sits in
-  viewerShots = [...box.querySelectorAll("figure")].map(f => ({ src: (f.querySelector("img") || {}).currentSrc || (f.querySelector("img") || {}).src, caption: (f.querySelector("figcaption") || {}).textContent || "Screenshot" }))
+  viewerShots = [...box.querySelectorAll("figure")].map(f => ({ src: (f.querySelector("img") || {}).currentSrc || (f.querySelector("img") || {}).src, caption: (f.querySelector("figcaption") || {}).textContent || "Screenshot",
+                                                          capEl: f.querySelector("figcaption") }))
     .filter(x => x.src && x.src !== location.href);
   return viewerShots;
 }
@@ -1799,16 +1805,17 @@ function runRows(state) {                      // [label, what the form holds, w
   if (!v) return [];
   const rate = (a, b) => a !== "" && Math.abs(parseFloat(a) - parseFloat(b)) < 0.005;
   const flag = (a, b) => b === null ? null : a === b;
-  return [["Base rate", v.base_rate, rate(v.base_rate, e.base_rate)],
-          ["Channel rate", v.channel_rate, rate(v.channel_rate, e.channel_rate)],
-          ["Base currency", v.base_currency, v.base_currency == null || !e.base_currency ? null : v.base_currency.toUpperCase() === e.base_currency],
-          ["Channel currency", v.channel_currency, v.channel_currency == null || !e.channel_currency ? null : v.channel_currency.toUpperCase() === e.channel_currency],
-          ["Base cancellation", tick(v.base_cancellation), flag(v.base_cancellation, e.base_cancellation)],
-          ["Channel cancellation", tick(v.channel_cancellation), flag(v.channel_cancellation, e.channel_cancellation)],
+  // the screenshot files first and the rates last, right above the screenshots, so the rates can be checked against them without scrolling up
+  return [["Base screenshot", fileText(v.base_file), !!v.base_file], ["Channel screenshot", fileText(v.channel_file), !!v.channel_file],
           ["Channel", v.channel, null],
           ["Base platform", v.base_platform, v.base_platform == null || !e.base_platform ? null : v.base_platform === e.base_platform],
           ["Channel platform", v.platform, v.platform === e.platform],
-          ["Base screenshot", fileText(v.base_file), !!v.base_file], ["Channel screenshot", fileText(v.channel_file), !!v.channel_file]];
+          ["Base cancellation", tick(v.base_cancellation), flag(v.base_cancellation, e.base_cancellation)],
+          ["Channel cancellation", tick(v.channel_cancellation), flag(v.channel_cancellation, e.channel_cancellation)],
+          ["Base currency", v.base_currency, v.base_currency == null || !e.base_currency ? null : v.base_currency.toUpperCase() === e.base_currency],
+          ["Channel currency", v.channel_currency, v.channel_currency == null || !e.channel_currency ? null : v.channel_currency.toUpperCase() === e.channel_currency],
+          ["Base rate", v.base_rate, rate(v.base_rate, e.base_rate)],
+          ["Channel rate", v.channel_rate, rate(v.channel_rate, e.channel_rate)]];
 }
 
 const runSeen = { u: "", a: "", ui: "", ai: "" };
@@ -1887,9 +1894,23 @@ function renderRun(state, running) {
       // had the same link as issue 1 of the last run (say a Priceline one), and Chrome showed the image it already had for that link
       const shotUrl = which => `/api/run/image?which=${which}&n=${state.n}&f=${enc(shots[which] || "")}`;
       $(p + "ImgBase").src = shotUrl("base"); $(p + "ImgChannel").src = shotUrl("channel");
-      $(p + "CapBase").textContent = "Brand.com screenshot (base)";
-      $(p + "CapChannel").textContent = app ? "Phone screenshot (channel)" : "Channel screenshot";
     }
+    // each screenshot's caption carries its rate (as the form holds it, with its tick), so it sits on the picture it is checked against
+    const rateRows = Object.fromEntries(runRows(state).filter(r => / (rate|currency|platform)$/.test(r[0])).map(r => [r[0], r]));
+    const caption = (el, text, which) => {
+      const r = rateRows[which + " rate"], cur = rateRows[which + " currency"], plat = rateRows[which + " platform"];
+      el.textContent = text;
+      const part = (value, ok) => {                                  // " · 149.0 USD ✓", in bold with its tick
+        const b = document.createElement("strong"); b.textContent = ` · ${value} `;
+        const m = document.createElement("span"); m.textContent = ok === null ? "" : ok ? "✓" : "✗"; m.className = ok === null ? "" : ok ? "good" : "problem";
+        el.append(b, m);
+      };
+      if (r && r[1] != null && r[1] !== "") part(`${r[1]}${cur && cur[1] ? " " + cur[1] : ""}`, r[2]);
+      if (plat && plat[1] != null && plat[1] !== "") part(plat[1], plat[2]);
+    };
+    caption($(p + "CapBase"), "Brand.com screenshot (base)", "Base");
+    caption($(p + "CapChannel"), app ? "Phone screenshot (channel)" : "Channel screenshot", "Channel");
+    viewerTitleLive();
     const canAct = !looking && (state.phase === "ready" || state.phase === "error");
     $(p + "Save").disabled = !canAct; $(p + "Decline").disabled = !canAct; $(p + "Skip").disabled = !canAct; $(p + "Note").disabled = !canAct; $(p + "Stop").disabled = !running;
   }
