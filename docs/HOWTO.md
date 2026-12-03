@@ -74,7 +74,7 @@ Have these ready each time you work:
      **Lighthouse Google account**, the same one you use for your Lighthouse logins. If Chrome asks whether to turn on sync, either answer works.
    - Do this first: the Lighthouse pages (such as the Geoinsight screenshots) only open properly from that profile. It is saved, so you normally only do it once per computer.
 4. Sign in to Parity Manager in the same window. The tool window waits and carries on by itself once you are signed in (if the login window gets lost, click
-   **Open the login window**; **Check again** looks again straight away). Under its message it shows
+   **Open the login window**; **Check again** looks again straight away; **Skip for now** goes on without signing in, but runs and QA need the sign-in later). Under its message it shows
    **which Google account the tool's Chrome is signed into**, so you can confirm step 3 worked: it should read "Chrome is signed in as" your Lighthouse address.
    If it shows another address, or says no account, go back to step 3. The app only tells you; it does not stop you continuing.
 5. After sign-in the app takes you through three short steps. Details are in section 3.
@@ -85,7 +85,7 @@ Have these ready each time you work:
    The app asks all of this at every start. The button in the top corner, **Upload issues · change** or **QA + fixes · change**, switches between the two.
 6. Closing the tool window stops the app. So does **Quit app** in the top corner, after it asks you to confirm.
 
-At start the Terminal window says "Checking for a newer version of MP Assistance (this is 1.12)..." and then "This is the latest version." or the update lines (see Installing and updating). When the app starts it first closes any tool Chrome left open from an earlier run, so the windows open cleanly. When it stops it closes the tool's Chrome too, unless the other copy of the app (the testing copy) is using it.
+At start the Terminal window says "Checking for a newer version of MP Assistance (this is <your version>)..." and then "This is the latest version." or the update lines (see Installing and updating). When the app starts it first closes any tool Chrome left open from an earlier run, so the windows open cleanly. When it stops it closes the tool's Chrome too, unless the other copy of the app (the testing copy) is using it.
 
 The header shows the version number next to the app's name. **Light mode / Dark mode** switches the theme.
 
