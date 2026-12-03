@@ -168,12 +168,17 @@ The zip downloads in your browser and a copy is also saved next to the results f
 To check the extras somewhere else, for example on another computer or by someone else: choose the zip (or the unzipped CSV) at the start or with **Change file…**, then click **Start with extra issues only** on the Upload tab.
 It loads exactly the marked rows, and finds the screenshots by file name next to the CSV. Exporting from an extras file again exports its marked rows and keeps the file name.
 
-**Problems with the results file.** When you choose a results file at the start (or with **Change file…**), the app checks it. The popup appears at the file step. If anything would stop issues being uploaded, a popup **Problems with this results file** opens.
-After you close it, a red line stays under the file name with a **Details** link that opens it again. The check looks only at rows that would be issues (scraped OK and lower than brand). It can list:
-- **No brand.com screenshots:** none of the issues has brand.com data. This usually means the scraper was run with no brand chain selected (the popup says so when the scraper's run log next to the file shows it). Run the scraper again with the chain chosen.
-- **Some brand.com screenshots unavailable (X of Y issues):** each hotel, code and channel is listed with the scraper's reason. These issues are skipped in the run.
-- **Brand.com screenshot files not found** and **Channel screenshot files not found:** the file names an image that is not next to it. These issues are skipped in the run.
-- **No cancellation columns:** the cancellations are left as each issue link pre-fills them, so check them on every issue.
+**Problems with the results file.** When you choose a results file or zip at the start (or with **Change file…**), the app checks it. If it has anything to report, a popup opens at the file step. Its heading says whether the run can go ahead:
+**The run can go ahead**, or, in red, **This file can't be uploaded** when no issue in it can be uploaded. Under the file name it gives the count, for example "45 of 46 issues can be uploaded; 1 is left out (listed below)." or "All 46 issues can be uploaded. The notes below do not affect the run."
+After you close it, the line under the file name on the Upload tab says the same in short, for example "45 of 46 issues can be uploaded; 1 is left out.", with a **Details** link that opens the popup again.
+The check looks only at rows that would be issues (scraped OK and lower than brand). Each section lists the hotels as hotel [code] · channel, with the scraper's reason where it gave one:
+- **No brand.com screenshots:** none of the issues has brand.com data, so the run cannot go ahead. This usually means the scraper was run with no brand chain selected (the popup says so when the scraper's run log next to the file shows it). Run the scraper again with the chain chosen.
+- **Brand.com page not read (X of Y issues):** the scraper could not read brand.com for these, so they have no base screenshot and are left out of the run. The other issues are not affected.
+- **Brand.com screenshot files not found** and **Channel screenshot files not found:** the file names an image that is not next to it. These issues are left out of the run.
+- **No cancellation columns** (a note; the run is not affected): the cancellations are left as each issue link pre-fills them, so check them on every issue.
+- **Rows the scraper could not read (N)** (a note; the run is not affected): the channel page could not be read for these rows, so they are not issues.
+
+Rows the scraper skipped because a channel's limit was reached are not listed, since they are not errors.
 
 Each tab shows only its own kind of run: a web run shows on the Upload tab and a Mobile App run on the Mobile App tab.
 
