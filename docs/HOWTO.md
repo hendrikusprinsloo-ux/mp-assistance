@@ -127,11 +127,12 @@ When you choose **Upload issues**, the app opens on this tab.
 3. Optional: tick **Dry run (preview only)** to see what would be processed without touching Parity Manager, or set **Limit rows** (left empty, it loads all the remaining rows).
 4. Click **Start**. The page scrolls down smoothly to the **3. Run** card, and scrolls there once more when the first issue appears. For each eligible row the tool fills the Parity Manager form in Chrome and
    shows a **card** there with:
-   - the values as the form holds them (rates, currencies, cancellations, channel, platform, files attached), each with a ✓ or ✗ against what was meant. **Base currency** and **Channel currency** come after the channel rate,
-     with a ✓ when they match the currency in the issue link;
+   - the values as the form holds them, each with a ✓ or ✗ against what was meant, in this order: Base screenshot, Channel screenshot (the files attached), Channel, Base platform, Channel platform, Base cancellation, Channel cancellation,
+     Base currency, Channel currency, Base rate, Channel rate. The rates come last, right above the two screenshots, so you can check them without scrolling up. **Base currency** and **Channel currency** get a ✓ when they match the currency in the issue link;
    - **Base platform**: when the tool fills the form it sets this by chain (Choice and Best Western: Desktop, Wyndham: Mobile Web); a chain with no rule is left as the issue link pre-filled it. The row shows what the form holds, with a ✓ or ✗ against the chain's value.
      While the issue is ready, the row has a list (Desktop, Mobile Web, Mobile App) to change it on the form yourself. A change is noted in the done file as "Changed by hand: base platform";
-   - both screenshots.
+   - both screenshots. Each caption shows its rate (with currency) and platform, each with its ✓ or ✗, for example "Brand.com screenshot (base) · 149.0 USD ✓ · Desktop ✓" and "Channel screenshot · 78.0 USD ✓ · Mobile Web ✓"
+     (on the Mobile App tab: "Phone screenshot (channel) · …"). The captions follow the form: a change made on the card shows at once, one made in Chrome within about a second. The large screenshot viewer's title shows the same caption and follows it while the viewer is open.
 
    If the results file had a cancellation wrong, click **Untick** or **Tick** beside that row on the card. It changes the form in Chrome straight away.
    The done file notes "Changed by hand" for it.
@@ -144,7 +145,7 @@ When you choose **Upload issues**, the app opens on this tab.
    - **Skip**: leaves the issue for now. It is not recorded as declined, so it can come back in a later run. It frees that channel's place, so the next row of that channel is shown.
    - **Stop run**: stops after leaving the current issue unsaved.
    If a run ends straight away, the card says why, for example "Nothing to upload: no issue in this file can be filled" with the counts, or the last lines of an error. A preview (dry run) says "Preview finished…" and points to the Log.
-   A wrong base platform reads like "Mobile Web · should be Desktop" in red. The **Base platform** and **Channel platform** rows sit together under **Channel**. The screenshots on the card always belong to that issue.
+   A wrong base platform reads like "Mobile Web · should be Desktop" in red. The screenshots on the card always belong to that issue.
    To look back at earlier issues of the run, use **Earlier** and **Later** in the card's header. You see each issue read-only: its values, the ✓ and ✗ marks, both screenshots, and how it ended (Saved, Skipped, Declined or Moved on).
    **Save issue**, **Skip**, **Decline** and the change controls are off while you look back, and **Back to current** returns to the issue being filled. The run keeps going meanwhile and the card does not jump forward. The history clears when the run ends.
 6. When you are done, click **Upload issues · change** in the top corner and choose **QA + fixes** to check what was saved (see section 6). The QA tabs are not shown while you upload.
