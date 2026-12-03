@@ -299,13 +299,10 @@
     </div>
     <div class="actions">
       <button class="primary" id="runBtn">Start</button>
-      <button id="extrasBtn" title="Load only the issues past each channel's limit (for example the 17th to 20th Expedia row), skipping the ones within it">Start with extra issues only</button>
-      <button id="exportExtrasBtn" title="Save a zip with a results CSV of only the rows past each channel's limit, plus their screenshots, to check them separately or hand them to someone else">Export extra issues</button>
       <button id="stopBtn" disabled>Stop</button>
       <span id="runState" class="hint" style="margin:0"></span>
       <span id="limitLine" class="hint" style="margin:0"></span>
     </div>
-    <div id="exportExtrasMsg" class="hint" style="margin:6px 0 0" hidden></div>
     <details id="confirmedList" style="margin-top:10px">
       <summary id="confirmedSummary" class="hint" style="cursor:pointer;margin:0">Confirmed on the dashboard today</summary>
       <table id="confirmedTable"></table>
@@ -1974,33 +1971,14 @@ function finishRun() {
     : { text: "The run ended without an issue to check:\n" + lines.slice(-4).join("\n"), problem: true };
 }
 
-function startRun(extras_only) {
+function startRun() {
   const csv = $("csvSelect").value;
   if (!csv) return notify("No results CSV selected", "No file chosen");
   since = 0; $("log").textContent = ""; beginRun("u", $("dryRun").checked);
-  api("/api/run", { csv, chain, dry_run: $("dryRun").checked, limit: $("limit").value, extras_only })
+  api("/api/run", { csv, chain, dry_run: $("dryRun").checked, limit: $("limit").value })
     .then(() => scrollToRun("uRunSection")).catch(fail);
 }
-$("runBtn").onclick = () => startRun(false);
-$("extrasBtn").onclick = () => startRun(true);
-$("exportExtrasBtn").onclick = async () => {
-  const csv = $("csvSelect").value;
-  if (!csv) return notify("No results CSV selected", "No file chosen");
-  $("exportExtrasBtn").disabled = true; $("exportExtrasMsg").hidden = false; $("exportExtrasMsg").className = "hint"; $("exportExtrasMsg").textContent = "Building the zip…";
-  try {
-    const res = await fetch("/api/extras/export?csv=" + enc(csv) + "&chain=" + enc(chain));
-    if (!res.ok) throw new Error((await res.json()).error);
-    const saved = res.headers.get("X-Report-Path"), count = res.headers.get("X-Extra-Count");
-    const url = URL.createObjectURL(await res.blob());
-    const a = document.createElement("a");
-    a.href = url; a.download = res.headers.get("X-Report-Name") || "extra_issues.zip";
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 120000);     // a big zip is read after the click: revoking at once can lose the file name
-    $("exportExtrasMsg").className = "hint good";       // its own line: the run status above is rewritten every second and would wipe this
-    $("exportExtrasMsg").textContent = `Exported ${count} extra issue${count === "1" ? "" : "s"}. The zip was downloaded` + (saved ? ` and a copy saved as ${saved}` : ", but a copy could not be saved next to the results file") + ".";
-  } catch (e) { $("exportExtrasMsg").hidden = false; $("exportExtrasMsg").className = "hint problem"; $("exportExtrasMsg").textContent = e.message; }     // shown on the page: an alert flashed away
-  $("exportExtrasBtn").disabled = false;
-};
+$("runBtn").onclick = () => startRun();
 $("quitAppBtn").onclick = async () => {
   if (!(await ask("Stop the tool server?", "Stop it"))) return;
   api("/api/quit", {}).then(() => {
@@ -2013,7 +1991,7 @@ $("stopBtn").onclick = () => api("/api/stop", {}).catch(fail);
 
 /* While a run is going, whatever changes how it works or what it reads is locked. Stop, Save, Skip, Decline and the Tick buttons stay live.
    Only buttons that were enabled are locked, and only those are freed again, so a button that is off for another reason stays off. */
-const RUN_LOCKED = "#ignoreBtn, #chainBtn, #modeBtn, #folderBtn, #latestBtn, #pickBtn, #changeFileBtn, #testBtn, #runBtn, #extrasBtn, #dryRun, #limit, "
+const RUN_LOCKED = "#ignoreBtn, #chainBtn, #modeBtn, #folderBtn, #latestBtn, #pickBtn, #changeFileBtn, #testBtn, #runBtn, #dryRun, #limit, "
   + "#appPickBtn, #appFollowBtn, #appSampleBtn, #appCheckLinks, #qaDashBtn, #qaOnlyBtn, #qaSkipBtn, #qaPickBtn, #qaFollowBtn, #qaChainSel, #fixApply";
 function lockWhileRunning(running) {
   document.querySelectorAll(RUN_LOCKED).forEach(el => {
