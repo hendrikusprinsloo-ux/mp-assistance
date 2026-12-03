@@ -125,7 +125,7 @@ When you choose **Upload issues**, the app opens on this tab.
 2. **2. Results CSV:** this shows the file you chose at the start, and the app uses that one file for the whole session (the Mobile App tab uses it too). To use another file, click **Change file…**: it goes back through the file and chain steps.
    The app also remembers the file, so a page reload does not empty it.
 3. Optional: tick **Dry run (preview only)** to see what would be processed without touching Parity Manager, or set **Limit rows** (left empty, it loads all the remaining rows).
-4. Click **Start**. (To work only on the extra issues, see **Start with extra issues only** below.) The page scrolls down smoothly to the **3. Run** card, and scrolls there once more when the first issue appears. For each eligible row the tool fills the Parity Manager form in Chrome and
+4. Click **Start**. The page scrolls down smoothly to the **3. Run** card, and scrolls there once more when the first issue appears. For each eligible row the tool fills the Parity Manager form in Chrome and
    shows a **card** there with:
    - the values as the form holds them (rates, currencies, cancellations, channel, platform, files attached), each with a ✓ or ✗ against what was meant. **Base currency** and **Channel currency** come after the channel rate,
      with a ✓ when they match the currency in the issue link;
@@ -159,15 +159,6 @@ are never shown. These rows are not written to the done file, so they stay avail
 That file is `left_out_<results name>.csv`, saved next to the results file. It has one line for every row that was left out, with the time, the channel, the brand code, the arrival date, the subscription id, the hotel name, the client and the reason
 (for example that the channel was full for today). It is not a done file, so it does not stop those rows coming back on the Mobile App tab.
 
-**Start with extra issues only** (next to **Start**) loads only the rows past each channel's limit, for example the 17th and later Expedia rows when the Expedia limit is 16, and leaves out the rows within the limit.
-**Save issue** still checks the dashboard first, so a limit is still enforced when you save.
-
-**Export extra issues** (next to it) saves a zip called `extra_issues_<results name>.zip`. It holds a results CSV with only the rows past each channel's limit
-(rows already saved or declined in the done file are left out), marked with `extra_issue` = `yes` in a column of its own, and the screenshots those rows use, all in one flat folder.
-The zip downloads in your browser and a copy is also saved next to the results file; the message under the Start row says where, and errors show there in red. If no rows are past a limit, it says there is nothing to export.
-To check the extras somewhere else, for example on another computer or by someone else: choose the zip (or the unzipped CSV) at the start or with **Change file…**, then click **Start with extra issues only** on the Upload tab.
-It loads exactly the marked rows, and finds the screenshots by file name next to the CSV. Exporting from an extras file again exports its marked rows and keeps the file name.
-
 **Problems with the results file.** When you choose a results file or zip at the start (or with **Change file…**), the app checks it. If it has anything to report, a popup opens at the file step. Its heading says whether the run can go ahead:
 **The run can go ahead**, or, in red, **This file can't be uploaded** when no issue in it can be uploaded. Under the file name it gives the count, for example "45 of 46 issues can be uploaded; 1 is left out (listed below)." or "All 46 issues can be uploaded. The notes below do not affect the run."
 After you close it, the line under the file name on the Upload tab says the same in short, for example "45 of 46 issues can be uploaded; 1 is left out.", with a **Details** link that opens the popup again.
@@ -184,9 +175,9 @@ Each tab shows only its own kind of run: a web run shows on the Upload tab and a
 
 **Default runs folder:** under *2. Results CSV*, click **Set default runs folder…** and pick the folder that holds your run folders (for example
 `parity_scraper_screenshots`). At the start, **Load latest results** takes the newest `results_….csv` in it, chosen by the time in the file name, and when a default runs folder is set that newest file is already filled in. **Choose file…** at the start still lets you pick any CSV.
-The file step also accepts a **zip** that holds a results CSV and its screenshots, such as the scraper's zip of the run, the zip made by **Export extra issues** or a zipped run folder (the same goes for adding a results file on QA Fixes).
+The file step also accepts a **zip** that holds a results CSV and its screenshots, such as the scraper's zip of the run, an extra issues zip exported by an earlier version, or a zipped run folder (the same goes for adding a results file on QA Fixes).
 The app unpacks it into a folder next to the zip, named after the zip, and loads the CSV inside; choosing the same zip again reuses the unpacked files. A zip with no results CSV, or with more than one, gives an error message.
-So an extras zip can be used for web issues and for Mobile App issues without unzipping it by hand. The QA done-file pickers do not take zips. If macOS says the app cannot look inside
+An extra issues file or zip exported earlier loads like any results file. The QA done-file pickers do not take zips. If macOS says the app cannot look inside
 the folder, open System Settings > Privacy & Security > Files and Folders (or Full Disk Access), switch it on for Terminal, and start the app again.
 
 [Back to contents](#mp-assistance-how-to)
@@ -281,8 +272,8 @@ Use the **QA Fixes** tab for issues you marked **Problem**. It changes the real 
   to closing and reopening the viewer, and to restarting the app. The percentage in the viewer's toolbar shows the current zoom, for example "70%", or "38% (fit)" while the whole screenshot is fitted to the window. Choosing **Fit** makes that kind of screenshot open fitted again.
   It also remembers how far down you scrolled, per kind of screenshot (brand.com, channel), along with the zoom.
 - **While a run is going,** the buttons that change how it works are greyed out until it finishes: **Ignore limits**, the chain button, the **Upload issues / QA + fixes** button, **Change file…** and the other buttons that choose a file or folder,
-  **Dry run** and **Limit rows**, **Start** and **Start with extra issues only**, **Check all links**, the QA tab's load and choose buttons and **Dashboard chain**, and **Apply the changes** on QA Fixes.
-  **Stop**, **Save issue**, **Skip**, **Decline**, the **Tick / Untick** buttons, **Export extra issues**, the tabs and **Quit app** stay available. The status line reads "Running… (settings and file choices are locked until it finishes)".
+  **Dry run** and **Limit rows**, **Start**, **Check all links**, the QA tab's load and choose buttons and **Dashboard chain**, and **Apply the changes** on QA Fixes.
+  **Stop**, **Save issue**, **Skip**, **Decline**, the **Tick / Untick** buttons, the tabs and **Quit app** stay available. The status line reads "Running… (settings and file choices are locked until it finishes)".
 - **File windows open one at a time.** When you click a button that opens a Finder window (such as **Choose file…**), the buttons that can open one are switched off until it is done, and a second click is ignored. If you do not see the window,
   check Finder or press Cmd + Tab, then finish or cancel it.
 - **Nothing is deleted.** Skipped and saved rows are recorded in `done_<name>.csv`; a re-run skips rows already saved.
