@@ -1484,19 +1484,23 @@ def detect_chain(csv_path, rows):
 
 
 def results_file_check(csv_path):
-    """Problems with a results file that stop issues being uploaded, found when the file is chosen: no brand.com data at all (the scraper
-    was run with no brand chain), issues without a brand.com screenshot, screenshot files that are not there, no cancellation columns.
-    Only rows that would be issues (scrape ok and lower than brand) are looked at. Returns {"issues": n, "problems": [...]}."""
+    """What in a results file stops issues being uploaded, found when the file is chosen, and whether the run can still go ahead.
+
+    Only rows that would be issues (scrape ok and lower than brand) can be uploaded. Each problem has a kind: "blocks" (no issue can be
+    uploaded: the scraper was run with no brand chain), "skips" (these issues are left out of the run: no brand.com screenshot, a
+    screenshot file not there) or "note" (the run is not affected: rows the scraper could not read, no cancellation columns).
+    Returns {"issues": n, "uploadable": n, "verdict": "all" | "some" | "none", "chain": ..., "problems": [...]}."""
     if csv_path is None:
-        return {"issues": 0, "chain": None, "problems": []}
+        return {"issues": 0, "uploadable": 0, "verdict": "all", "chain": None, "problems": []}
     try:
         rows = mp_upload.load_rows(csv_path)
     except (OSError, csv.Error, UnicodeDecodeError) as e:
-        return {"issues": 0, "chain": None, "problems": [{"title": "This results file could not be read", "detail": str(e), "items": []}]}
+        return {"issues": 0, "uploadable": 0, "verdict": "none", "chain": None,
+                "problems": [{"kind": "blocks", "title": "This results file could not be read", "detail": str(e), "items": []}]}
     issues = [r for _, r in rows if r.get("status") == "ok" and r.get("rate_comparison") == "lower_than_brand"]
     name = lambda r: f"{r.get('hotel_name', '').strip()} [{r.get('brand_code', '').strip()}] · {WEB_CHANNELS.get(r.get('OTA_name', '').strip().lower(), r.get('OTA_name', ''))}"
     gone = lambda p: not p or not Path(p).is_file() or Path(p).stat().st_size == 0
-    problems = []
+    problems, skipped = [], set()
     no_brand = [r for r in issues if r.get("branddotcom_status") != "ok"]
     if issues and len(no_brand) == len(issues):
         log_says = False
@@ -1505,29 +1509,42 @@ def results_file_check(csv_path):
                 log_says = log_says or "active_brand_chain=None" in log_file.read_text(errors="ignore")[:20000]
             except OSError:
                 pass
-        problems.append({"title": "No brand.com screenshots",
+        problems.append({"kind": "blocks", "title": "No brand.com screenshots",
                          "detail": f"None of the {len(issues)} issues in this file has a brand.com screenshot or rate, so none of them can be uploaded. "
                                    + ("The scraper's run log shows no brand chain was selected. " if log_says else "The scraper was probably run with no brand chain selected. ")
                                    + "Run the scraper again with the chain chosen.", "items": []})
+        skipped = {mp_upload.row_key(r) for r in issues}
     else:
         if no_brand:
-            problems.append({"title": f"Some brand.com screenshots unavailable ({len(no_brand)} of {len(issues)} issues)",
-                             "detail": "brand.com could not be read for these, so they are skipped in the run.",
+            problems.append({"kind": "skips", "title": f"Brand.com page not read ({len(no_brand)} of {len(issues)} issues)",
+                             "detail": "The scraper could not read brand.com for these, so they have no base screenshot and are left out of the run. The other issues are not affected.",
                              "items": [name(r) + (f" ({r['branddotcom_status']})" if (r.get("branddotcom_status") or "").strip() else "") for r in no_brand]})
+            skipped |= {mp_upload.row_key(r) for r in no_brand}
         lost = [r for r in issues if r.get("branddotcom_status") == "ok" and gone(r.get("branddotcom_screenshot_path"))]
         if lost:
-            problems.append({"title": f"Brand.com screenshot files not found ({len(lost)})",
-                             "detail": "The file names these images, but they are not next to the results file. These issues are skipped in the run.",
+            problems.append({"kind": "skips", "title": f"Brand.com screenshot files not found ({len(lost)})",
+                             "detail": "The file names these images, but they are not next to the results file. These issues are left out of the run.",
                              "items": [name(r) for r in lost]})
+            skipped |= {mp_upload.row_key(r) for r in lost}
         if issues and ("branddotcom_cancellation_policy" not in issues[0] or "channel_cancellation_policy" not in issues[0]):
-            problems.append({"title": "No cancellation columns",
+            problems.append({"kind": "note", "title": "No cancellation columns",
                              "detail": "The cancellations are left as each issue link pre-fills them. Check them on every issue.", "items": []})
-    lost = [r for r in issues if gone(r.get("screenshot_path"))]
+    lost = [r for r in issues if gone(r.get("screenshot_path")) and mp_upload.row_key(r) not in skipped]
     if lost:
-        problems.append({"title": f"Channel screenshot files not found ({len(lost)})",
-                         "detail": "The file names these images, but they are not next to the results file. These issues are skipped in the run.",
+        problems.append({"kind": "skips", "title": f"Channel screenshot files not found ({len(lost)})",
+                         "detail": "The file names these images, but they are not next to the results file. These issues are left out of the run.",
                          "items": [name(r) for r in lost]})
-    return {"issues": len(issues), "chain": detect_chain(csv_path, [r for _, r in rows]), "problems": problems}
+        skipped |= {mp_upload.row_key(r) for r in lost}
+    # rows the scraper tried but could not read: never issues, listed so nobody wonders whether they broke the run
+    unread = [r for _, r in rows if (r.get("status") or "").strip() and r.get("status") != "ok" and not r.get("status", "").startswith("skipped")]
+    if unread:
+        problems.append({"kind": "note", "title": f"Rows the scraper could not read ({len(unread)})",
+                         "detail": "The channel page could not be read for these rows, so they are not issues and the run is not affected.",
+                         "items": [f"{name(r)} ({r.get('status')})" for r in unread]})
+    uploadable = len(issues) - len(skipped)
+    verdict = "none" if issues and not uploadable or any(p["kind"] == "blocks" for p in problems) else "some" if skipped else "all"
+    return {"issues": len(issues), "uploadable": uploadable, "verdict": verdict,
+            "chain": detect_chain(csv_path, [r for _, r in rows]), "problems": problems}
 
 
 def app_row(opts):

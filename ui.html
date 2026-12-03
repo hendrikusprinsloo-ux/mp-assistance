@@ -218,8 +218,9 @@
 
 <div id="fileGate" class="gate" hidden style="background:rgba(0,0,0,.55)">
   <div class="gate-card" style="min-width:420px;max-width:640px">
-    <h2>Problems with this results file</h2>
+    <h2 id="fileGateTitle">Problems with this results file</h2>
     <div class="hint" id="fileGateName" style="word-break:break-all"></div>
+    <div id="fileGateSummary" style="margin:8px 0 0;font-weight:600"></div>
     <div id="fileGateList" style="max-height:55vh;overflow:auto"></div>
     <div class="actions"><span class="spacer"></span><button class="primary" id="fileGateOk">OK</button></div>
   </div>
@@ -298,13 +299,10 @@
     </div>
     <div class="actions">
       <button class="primary" id="runBtn">Start</button>
-      <button id="extrasBtn" title="Load only the issues past each channel's limit (for example the 17th to 20th Expedia row), skipping the ones within it">Start with extra issues only</button>
-      <button id="exportExtrasBtn" title="Save a zip with a results CSV of only the rows past each channel's limit, plus their screenshots, to check them separately or hand them to someone else">Export extra issues</button>
       <button id="stopBtn" disabled>Stop</button>
       <span id="runState" class="hint" style="margin:0"></span>
       <span id="limitLine" class="hint" style="margin:0"></span>
     </div>
-    <div id="exportExtrasMsg" class="hint" style="margin:6px 0 0" hidden></div>
     <details id="confirmedList" style="margin-top:10px">
       <summary id="confirmedSummary" class="hint" style="cursor:pointer;margin:0">Confirmed on the dashboard today</summary>
       <table id="confirmedTable"></table>
@@ -604,9 +602,14 @@ const fileChecks = {};                                     // path -> the check,
 function showFileProblems(path) {
   const r = fileChecks[path]; if (!r || !r.problems.length) return;
   $("fileGateName").textContent = path.split("/").slice(-2).join(" / ");
+  // say first whether the run can go ahead: a few issues left out (or a note) does not stop it
+  $("fileGateTitle").textContent = r.verdict === "none" ? "This file can't be uploaded" : "The run can go ahead";
+  $("fileGateTitle").className = r.verdict === "none" ? "problem" : "";
+  $("fileGateSummary").textContent = fileVerdictText(r);
+  $("fileGateSummary").className = r.verdict === "none" ? "problem" : "";
   const list = $("fileGateList"); list.textContent = "";
   for (const p of r.problems) {
-    const h = document.createElement("h3"); h.textContent = p.title; h.style.margin = "14px 0 4px"; h.className = "problem"; list.appendChild(h);
+    const h = document.createElement("h3"); h.textContent = p.title; h.style.margin = "14px 0 4px"; h.className = p.kind === "note" ? "" : "problem"; list.appendChild(h);
     const d = document.createElement("div"); d.className = "hint"; d.style.margin = "0"; d.textContent = p.detail; list.appendChild(d);
     if (p.items.length) {
       const ul = document.createElement("ul"); ul.style.margin = "6px 0 0"; ul.style.paddingLeft = "20px";
@@ -655,6 +658,12 @@ async function applyFileChain(path, mayswitch = true) {      // mayswitch false:
   note.textContent = `Chain switched from ${old} to ${chain}: this file is for ${chain} (found from ${fileChain.how}). Check its limits on the chain button.`;
 }
 
+function fileVerdictText(r) {           // "45 of 46 issues can be uploaded; 1 is left out (listed below)."
+  const left = r.issues - r.uploadable;
+  if (r.verdict === "none") return r.issues ? `None of the ${r.issues} issues can be uploaded.` : "No issue in this file can be uploaded.";
+  if (r.verdict === "some") return `${r.uploadable} of ${r.issues} issues can be uploaded; ${left} ${left === 1 ? "is" : "are"} left out (listed below).`;
+  return `All ${r.issues} issue${r.issues === 1 ? "" : "s"} can be uploaded. The notes below do not affect the run.`;
+}
 async function checkResultsFile(path, noteId) {
   const note = $(noteId); note.hidden = true; note.textContent = "";
   if (!path) return;
@@ -663,7 +672,8 @@ async function checkResultsFile(path, noteId) {
   const r = fileChecks[path];
   if (!r.problems.length) return;
   note.hidden = false;
-  note.textContent = "This file has problems: " + r.problems.map(p => p.title).join("; ") + ". ";
+  note.className = "hint" + (r.verdict === "all" ? "" : " problem");
+  note.textContent = fileVerdictText(r).replace(" (listed below)", "").replace(" The notes below do not affect the run.", "") + " ";
   const more = document.createElement("a"); more.href = "#"; more.textContent = "Details";
   more.onclick = ev => { ev.preventDefault(); showFileProblems(path); };
   note.appendChild(more);
@@ -1628,7 +1638,7 @@ function viewerShow() {
   const shot = viewerShots[viewerAt], img = $("viewerImg");
   viewerRestoring = true;                                              // the old image's scroll is not saved while the next one loads
   img.src = shot.src; img.alt = shot.caption;
-  $("viewerTitle").textContent = shot.caption;
+  $("viewerTitle").textContent = shot.capEl && shot.capEl.isConnected ? shot.capEl.textContent : shot.caption;
   $("viewerPos").textContent = viewerShots.length > 1 ? `${viewerAt + 1} of ${viewerShots.length}` : "";
   $("viewerPrev").disabled = $("viewerNext").disabled = viewerShots.length < 2;
   const saved = viewerSaved[viewerKind(shot.caption)];
@@ -1652,8 +1662,14 @@ function viewerShowPct() {                                         // "70%", or 
 function viewerStep(by) { viewerAt = (viewerAt + by + viewerShots.length) % viewerShots.length; viewerShow(); }
 function viewerFitScale() { const img = $("viewerImg"), st = $("viewerStage"); return img.naturalWidth ? Math.min(st.clientWidth / img.naturalWidth, st.clientHeight / img.naturalHeight, 1) : 1; }
 function viewerZoomBy(f) { viewerSetZoom(Math.min(Math.max((viewerZoom ?? viewerFitScale()) * f, 0.1), 6)); }
+function viewerTitleLive() {               // the open viewer's title follows its screenshot's caption (the rate and platform on it can change)
+  const shot = viewerShots[viewerAt];
+  if ($("viewer").hidden || !shot || !shot.capEl || !shot.capEl.isConnected) return;
+  if ($("viewerTitle").textContent !== shot.capEl.textContent) $("viewerTitle").textContent = shot.capEl.textContent;
+}
 function openViewer(box) {                                     // box: the .shots area the clicked screenshot sits in
-  viewerShots = [...box.querySelectorAll("figure")].map(f => ({ src: (f.querySelector("img") || {}).currentSrc || (f.querySelector("img") || {}).src, caption: (f.querySelector("figcaption") || {}).textContent || "Screenshot" }))
+  viewerShots = [...box.querySelectorAll("figure")].map(f => ({ src: (f.querySelector("img") || {}).currentSrc || (f.querySelector("img") || {}).src, caption: (f.querySelector("figcaption") || {}).textContent || "Screenshot",
+                                                          capEl: f.querySelector("figcaption") }))
     .filter(x => x.src && x.src !== location.href);
   return viewerShots;
 }
@@ -1789,16 +1805,17 @@ function runRows(state) {                      // [label, what the form holds, w
   if (!v) return [];
   const rate = (a, b) => a !== "" && Math.abs(parseFloat(a) - parseFloat(b)) < 0.005;
   const flag = (a, b) => b === null ? null : a === b;
-  return [["Base rate", v.base_rate, rate(v.base_rate, e.base_rate)],
-          ["Channel rate", v.channel_rate, rate(v.channel_rate, e.channel_rate)],
-          ["Base currency", v.base_currency, v.base_currency == null || !e.base_currency ? null : v.base_currency.toUpperCase() === e.base_currency],
-          ["Channel currency", v.channel_currency, v.channel_currency == null || !e.channel_currency ? null : v.channel_currency.toUpperCase() === e.channel_currency],
-          ["Base cancellation", tick(v.base_cancellation), flag(v.base_cancellation, e.base_cancellation)],
-          ["Channel cancellation", tick(v.channel_cancellation), flag(v.channel_cancellation, e.channel_cancellation)],
+  // the screenshot files first and the rates last, right above the screenshots, so the rates can be checked against them without scrolling up
+  return [["Base screenshot", fileText(v.base_file), !!v.base_file], ["Channel screenshot", fileText(v.channel_file), !!v.channel_file],
           ["Channel", v.channel, null],
           ["Base platform", v.base_platform, v.base_platform == null || !e.base_platform ? null : v.base_platform === e.base_platform],
           ["Channel platform", v.platform, v.platform === e.platform],
-          ["Base screenshot", fileText(v.base_file), !!v.base_file], ["Channel screenshot", fileText(v.channel_file), !!v.channel_file]];
+          ["Base cancellation", tick(v.base_cancellation), flag(v.base_cancellation, e.base_cancellation)],
+          ["Channel cancellation", tick(v.channel_cancellation), flag(v.channel_cancellation, e.channel_cancellation)],
+          ["Base currency", v.base_currency, v.base_currency == null || !e.base_currency ? null : v.base_currency.toUpperCase() === e.base_currency],
+          ["Channel currency", v.channel_currency, v.channel_currency == null || !e.channel_currency ? null : v.channel_currency.toUpperCase() === e.channel_currency],
+          ["Base rate", v.base_rate, rate(v.base_rate, e.base_rate)],
+          ["Channel rate", v.channel_rate, rate(v.channel_rate, e.channel_rate)]];
 }
 
 const runSeen = { u: "", a: "", ui: "", ai: "" };
@@ -1877,9 +1894,23 @@ function renderRun(state, running) {
       // had the same link as issue 1 of the last run (say a Priceline one), and Chrome showed the image it already had for that link
       const shotUrl = which => `/api/run/image?which=${which}&n=${state.n}&f=${enc(shots[which] || "")}`;
       $(p + "ImgBase").src = shotUrl("base"); $(p + "ImgChannel").src = shotUrl("channel");
-      $(p + "CapBase").textContent = "Brand.com screenshot (base)";
-      $(p + "CapChannel").textContent = app ? "Phone screenshot (channel)" : "Channel screenshot";
     }
+    // each screenshot's caption carries its rate (as the form holds it, with its tick), so it sits on the picture it is checked against
+    const rateRows = Object.fromEntries(runRows(state).filter(r => / (rate|currency|platform)$/.test(r[0])).map(r => [r[0], r]));
+    const caption = (el, text, which) => {
+      const r = rateRows[which + " rate"], cur = rateRows[which + " currency"], plat = rateRows[which + " platform"];
+      el.textContent = text;
+      const part = (value, ok) => {                                  // " · 149.0 USD ✓", in bold with its tick
+        const b = document.createElement("strong"); b.textContent = ` · ${value} `;
+        const m = document.createElement("span"); m.textContent = ok === null ? "" : ok ? "✓" : "✗"; m.className = ok === null ? "" : ok ? "good" : "problem";
+        el.append(b, m);
+      };
+      if (r && r[1] != null && r[1] !== "") part(`${r[1]}${cur && cur[1] ? " " + cur[1] : ""}`, r[2]);
+      if (plat && plat[1] != null && plat[1] !== "") part(plat[1], plat[2]);
+    };
+    caption($(p + "CapBase"), "Brand.com screenshot (base)", "Base");
+    caption($(p + "CapChannel"), app ? "Phone screenshot (channel)" : "Channel screenshot", "Channel");
+    viewerTitleLive();
     const canAct = !looking && (state.phase === "ready" || state.phase === "error");
     $(p + "Save").disabled = !canAct; $(p + "Decline").disabled = !canAct; $(p + "Skip").disabled = !canAct; $(p + "Note").disabled = !canAct; $(p + "Stop").disabled = !running;
   }
@@ -1961,33 +1992,14 @@ function finishRun() {
     : { text: "The run ended without an issue to check:\n" + lines.slice(-4).join("\n"), problem: true };
 }
 
-function startRun(extras_only) {
+function startRun() {
   const csv = $("csvSelect").value;
   if (!csv) return notify("No results CSV selected", "No file chosen");
   since = 0; $("log").textContent = ""; beginRun("u", $("dryRun").checked);
-  api("/api/run", { csv, chain, dry_run: $("dryRun").checked, limit: $("limit").value, extras_only })
+  api("/api/run", { csv, chain, dry_run: $("dryRun").checked, limit: $("limit").value })
     .then(() => scrollToRun("uRunSection")).catch(fail);
 }
-$("runBtn").onclick = () => startRun(false);
-$("extrasBtn").onclick = () => startRun(true);
-$("exportExtrasBtn").onclick = async () => {
-  const csv = $("csvSelect").value;
-  if (!csv) return notify("No results CSV selected", "No file chosen");
-  $("exportExtrasBtn").disabled = true; $("exportExtrasMsg").hidden = false; $("exportExtrasMsg").className = "hint"; $("exportExtrasMsg").textContent = "Building the zip…";
-  try {
-    const res = await fetch("/api/extras/export?csv=" + enc(csv) + "&chain=" + enc(chain));
-    if (!res.ok) throw new Error((await res.json()).error);
-    const saved = res.headers.get("X-Report-Path"), count = res.headers.get("X-Extra-Count");
-    const url = URL.createObjectURL(await res.blob());
-    const a = document.createElement("a");
-    a.href = url; a.download = res.headers.get("X-Report-Name") || "extra_issues.zip";
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 120000);     // a big zip is read after the click: revoking at once can lose the file name
-    $("exportExtrasMsg").className = "hint good";       // its own line: the run status above is rewritten every second and would wipe this
-    $("exportExtrasMsg").textContent = `Exported ${count} extra issue${count === "1" ? "" : "s"}. The zip was downloaded` + (saved ? ` and a copy saved as ${saved}` : ", but a copy could not be saved next to the results file") + ".";
-  } catch (e) { $("exportExtrasMsg").hidden = false; $("exportExtrasMsg").className = "hint problem"; $("exportExtrasMsg").textContent = e.message; }     // shown on the page: an alert flashed away
-  $("exportExtrasBtn").disabled = false;
-};
+$("runBtn").onclick = () => startRun();
 $("quitAppBtn").onclick = async () => {
   if (!(await ask("Stop the tool server?", "Stop it"))) return;
   api("/api/quit", {}).then(() => {
@@ -2000,7 +2012,7 @@ $("stopBtn").onclick = () => api("/api/stop", {}).catch(fail);
 
 /* While a run is going, whatever changes how it works or what it reads is locked. Stop, Save, Skip, Decline and the Tick buttons stay live.
    Only buttons that were enabled are locked, and only those are freed again, so a button that is off for another reason stays off. */
-const RUN_LOCKED = "#ignoreBtn, #chainBtn, #modeBtn, #folderBtn, #latestBtn, #pickBtn, #changeFileBtn, #testBtn, #runBtn, #extrasBtn, #dryRun, #limit, "
+const RUN_LOCKED = "#ignoreBtn, #chainBtn, #modeBtn, #folderBtn, #latestBtn, #pickBtn, #changeFileBtn, #testBtn, #runBtn, #dryRun, #limit, "
   + "#appPickBtn, #appFollowBtn, #appSampleBtn, #appCheckLinks, #qaDashBtn, #qaOnlyBtn, #qaSkipBtn, #qaPickBtn, #qaFollowBtn, #qaChainSel, #fixApply";
 function lockWhileRunning(running) {
   document.querySelectorAll(RUN_LOCKED).forEach(el => {
